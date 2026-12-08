@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { APP_SIGNUP_ENABLED } from '../../lib/app-signup';
 import { AuthPage } from '../../components/auth/AuthChrome';
-import { AuthLanguageSwitch, Button, Card, InlineNotice, TextField } from '../../components/ui';
+import { AuthLanguageSwitch, Button, Card, InlineNotice, SegmentedControl, TextField } from '../../components/ui';
 import { WhatsAppConsentCheck } from '../../components/consent/WhatsAppConsentCheck';
 import { PromoCodeField, useAcquisition } from '../../components/registration/PromoCodeField';
 import { acquisitionPending, claimOf } from '../../lib/acquisition';
@@ -232,7 +232,14 @@ function RegisterForm() {
     steps.release(() => router.replace({ pathname: '/(auth)/verify', params: { destination: leaving.destination } } as never));
   }, [leaving, router, steps]);
 
-  const set = <K extends Exclude<keyof RegistrationDraft, 'whatsappConsent'>>(key: K, value: string) => {
+  // 0141: how the contact is proved — WhatsApp (the default) or email. Switching clears only the contact problems.
+  const setVerifyBy = (verifyBy: RegistrationDraft['verifyBy']) => {
+    setDraft((d) => ({ ...d, verifyBy }));
+    setProblems((p) => ({ ...p, phone: undefined, whatsappConsent: undefined, email: undefined }));
+    setFailure(null);
+  };
+
+  const set = <K extends Exclude<keyof RegistrationDraft, 'whatsappConsent' | 'verifyBy'>>(key: K, value: string) => {
     setDraft((d) => ({ ...d, [key]: value }));
     // Clear only the field being corrected: wiping every message would hide
     // problems the person has not looked at yet.
@@ -253,7 +260,7 @@ function RegisterForm() {
       return;
     }
     // The box is shown only with the server's copy, so a ticked box always has a version to send.
-    if (!copy.data) {
+    if (draft.verifyBy === 'whatsapp' && !copy.data) {
       setFailure(t('consent.loadFailed'));
       return;
     }
@@ -462,9 +469,20 @@ function RegisterForm() {
 
           {last ? (
             <>
+              <SegmentedControl<RegistrationDraft['verifyBy']>
+                variant="filled"
+                value={draft.verifyBy}
+                onChange={setVerifyBy}
+                options={[
+                  { value: 'whatsapp', label: t('register.verifyBy.whatsapp') },
+                  { value: 'email', label: t('register.verifyBy.email') },
+                ]}
+              />
               <Text variant="caption" tone="secondary">
-                {t('register.contact.hint')}
+                {t(draft.verifyBy === 'email' ? 'register.contact.hintEmail' : 'register.contact.hint')}
               </Text>
+              {draft.verifyBy === 'whatsapp' ? (
+              <>
               <PhoneField
                 ref={(node) => {
                   inputs.current.phone = node;
@@ -485,11 +503,13 @@ function RegisterForm() {
                 error={problem('whatsappConsent')}
                 disabled={submitting}
               />
+              </>
+              ) : null}
               <TextField
                 ref={(node) => {
                   inputs.current.email = node;
                 }}
-                label={t('register.field.email')}
+                label={t(draft.verifyBy === 'email' ? 'register.field.emailRequired' : 'register.field.email')}
                 value={draft.email}
                 onChangeText={(v) => set('email', v)}
                 keyboardType="email-address"
