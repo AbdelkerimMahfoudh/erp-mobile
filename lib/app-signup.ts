@@ -1,11 +1,9 @@
-import { Platform } from 'react-native';
-
 /**
- * Whether this app may create a business account (owner, 2026-11-15).
+ * Whether this app may create a business account.
  *
- * App Review refused iOS 1.0 under guideline 3.1.1: an app that registers businesses, whose access is then paid outside
- * In-App Purchase, offers an external purchase path. On iOS the app therefore only signs in — an existing Owner, or an
- * employee joining with the Owner's invitation — and a business is created on the web. Nothing on iOS says where or
- * how to sign up, or mentions a price. Android keeps the in-app registration.
+ * History: App Review refused iOS 1.0 under guideline 3.1.1 (registration, then access paid outside the app), so iOS
+ * build 8 only signed in (owner, 2026-11-15). With Apple In-App Purchase (docs/123, branch `apple-iap`) every paid
+ * store is sold in the app, so registration returns on iOS: sign-up, verification, the 7-day trial on the first store.
+ * Kept as a constant so a build can still switch it off.
  */
-export const APP_SIGNUP_ENABLED: boolean = Platform.OS !== 'ios';
+export const APP_SIGNUP_ENABLED: boolean = true;
