@@ -2898,7 +2898,7 @@ export const fr: Catalogue = {
   // ── Creating a business account, on the phone (restored 2026-10-13) ──────
   // Nothing here asks for a Store ID, a personal ID or any internal identifier — the server generates all of it.
   'register.title': 'Créez votre compte',
-  'register.subtitle': 'Quelques informations, puis nous envoyons un code à votre numéro WhatsApp.',
+  'register.subtitle': 'Quelques informations, puis nous vous envoyons un code par WhatsApp ou par e-mail.',
   'register.section.business': 'Votre boutique',
   'register.section.owner': 'Vous',
   'register.section.contact': 'Comment vous vous connecterez',

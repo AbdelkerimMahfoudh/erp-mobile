@@ -2669,7 +2669,7 @@ export const ar: Catalogue = {
   // ── Creating a business account, on the phone (restored 2026-10-13) ──────
   // Nothing here asks for a Store ID, a personal ID or any internal identifier — the server generates all of it.
   'register.title': 'أنشئ حسابك',
-  'register.subtitle': 'بعض البيانات، ثم نرسل رمزًا إلى رقم واتساب الخاص بك.',
+  'register.subtitle': 'بعض البيانات، ثم نرسل إليك رمزًا عبر واتساب أو البريد الإلكتروني.',
   'register.section.business': 'متجرك',
   'register.section.owner': 'أنت',
   'register.section.contact': 'كيف ستسجّل الدخول',

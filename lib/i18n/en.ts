@@ -2730,7 +2730,7 @@ export const en = {
   // ── Creating a business account, on the phone (restored 2026-10-13) ──────
   // Nothing here asks for a Store ID, a personal ID or any internal identifier — the server generates all of it.
   'register.title': 'Create your account',
-  'register.subtitle': 'A few details, then we send a code to your WhatsApp number.',
+  'register.subtitle': 'A few details, then we send you a code by WhatsApp or email.',
   'register.section.business': 'Your store',
   'register.section.owner': 'You',
   'register.section.contact': 'How you will sign in',
