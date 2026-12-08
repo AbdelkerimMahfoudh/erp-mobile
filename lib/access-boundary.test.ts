@@ -674,6 +674,8 @@ const PACKAGES = [
   'expo-haptics', 'expo-image', 'expo-image-picker', 'expo-localization', 'expo-notifications', 'expo-print', 'expo-router', 'expo-secure-store', 'expo-sharing',
   'expo-splash-screen', 'expo-status-bar', 'lucide-react-native', 'react', 'react-native', 'react-native-gesture-handler',
   'react-native-reanimated', 'react-native-safe-area-context', 'react-native-svg', 'zustand',
+  // Apple In-App Purchase (docs/123, owner D1 2026-12-08): StoreKit only, imported by lib/apple-iap/storekit.ts alone.
+  'expo-iap',
 ];
 /** The third-party packages a module imports — `@scope/name` or `name`, without the path inside it. */
 function packagesOf(source: string): string[] {
@@ -983,6 +985,9 @@ describe('the words', () => {
     const ours = /renew(al)?\b|renouvel|تجديد الاشتراك|subscribe|abonnez|اشترك الآن|in-app purchase|achat intégré/i;
     for (const lang of LANGS) {
       const offending = entries(lang)
+        // The one exception (docs/123, owner D1 2026-12-08): the Plans screen, iOS-only, sells store time through Apple's
+        // In-App Purchase — its own `plans.*` keys may say so. Nothing else may, and no screen names a website price.
+        .filter(([key]) => !key.startsWith('plans.'))
         .filter(([, value]) => ours.test(value) || rules.ACCESS_PRICE.test(rules.normalizeWords(value)) || rules.PAYMENT_INSTRUCTION.test(rules.normalizeWords(value)))
         .map(([key, value]) => `${key}: ${value}`);
       assert.deepEqual(offending, [], `${lang} prices or sells the app's own access:\n  ${offending.join('\n  ')}`);

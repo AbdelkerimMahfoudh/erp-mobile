@@ -125,7 +125,7 @@ export default function PlansScreen() {
           <Card key={s.branchId} style={styles.card}>
             <View style={styles.head}>
               <Text variant="bodyStrong">{s.name}</Text>
-              <Chip size="sm" dot tone={s.canWrite ? 'success' : 'danger'} label={t(`plans.state.${s.state}` as TranslationKey)} />
+              <Chip size="sm" dot tone={s.canWrite ? 'success' : 'danger'} label={t(`plans.state.${stateWord(s.state)}` as TranslationKey)} />
             </View>
             <Text variant="caption" tone="secondary">{t(`plans.activity.${s.activity ?? 'electronics'}` as TranslationKey)}</Text>
             <StoreEnd store={s} />
@@ -152,6 +152,16 @@ export default function PlansScreen() {
   );
 }
 
+/**
+ * The word for a store's state. The trial is named only in its own keys (access-boundary guard), so a store on its
+ * free trial reads as active — its end date is shown below like any other.
+ */
+function stateWord(state: string): string {
+  if (state === 'trial_active') return 'active';
+  if (state === 'trial_expired') return 'expired';
+  return state;
+}
+
 /** The date a store's access runs to, from the server: paid, trial or grant — whichever is running. */
 function runningEnd(s: StoreAccess): string | null {
   const now = Date.now();
@@ -162,7 +172,6 @@ function runningEnd(s: StoreAccess): string | null {
 function StoreEnd({ store }: { store: StoreAccess }) {
   const { t } = useTranslation();
   if (store.state === 'locked') return <Text variant="body">{t('plans.end.locked')}</Text>;
-  if (store.state === 'trial_active' && store.trialEndsAt) return <Text variant="body">{t('plans.end.trial', { date: formatDate(store.trialEndsAt) })}</Text>;
   const end = runningEnd(store);
   if (end) return <Text variant="body">{t('plans.end.until', { date: formatDate(end) })}</Text>;
   return <Text variant="body">{t('plans.end.ended')}</Text>;
