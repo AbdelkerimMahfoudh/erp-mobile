@@ -17,6 +17,8 @@ export interface BranchRequest {
   requestedAt: string;
   /** Once active: the store it became. */
   branchId: string | null;
+  /** 0139: what the store will do — the App Store product it is bought with. Absent from older servers. */
+  activity?: 'electronics' | 'money_agent' | 'both';
 }
 
 export const BRANCH_NAME_MAX = 160;

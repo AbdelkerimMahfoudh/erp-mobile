@@ -35,6 +35,8 @@ test('adding a store shows no price, plan, payment or link — anywhere in its s
   }
   const en = readFileSync(new URL('./i18n/en.ts', import.meta.url), 'utf8');
   for (const line of en.split('\n').filter((l) => /'branch(Request|Setup)\./.test(l))) {
-    assert.doesNotMatch(line, /MRU|\d{3,}|price|pay|portal|subscri|\btrial\b|month/i, line);
+    // Since docs/123 a waiting store is bought in the app (Apple In-App Purchase): its words may say months and Plans
+    // and access. Still never a price, an amount, a website or portal, or a subscription.
+    assert.doesNotMatch(line, /MRU|\d{3,}|price|\bpay|portal|subscri|\btrial\b/i, line);
   }
 });
