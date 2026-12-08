@@ -103,6 +103,8 @@ export const BACK_PARENTS: Readonly<Record<string, string>> = {
   '/alerts': '/analytics',
   '/team': TABS.more,
   '/access': TABS.more,
+  // Plans and access (iOS, Owner; docs/123) opens from Store access.
+  '/plans': '/access',
   '/settings': TABS.more,
   '/names': TABS.more,
   '/acting-owner': TABS.more,

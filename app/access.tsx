@@ -1,7 +1,8 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Stack } from 'expo-router';
-import { Card, Chip, Divider, ErrorState, InlineNotice, Screen, SkeletonList, Text } from '../components/ui';
+import { Stack, useRouter, type Href } from 'expo-router';
+import { APPLE_IAP_AVAILABLE } from '../lib/apple-iap/storekit';
+import { Button, Card, Chip, Divider, ErrorState, InlineNotice, Screen, SkeletonList, Text } from '../components/ui';
 import { accessEnd, businessAccess, type BusinessAccess, type TrialEnd } from '../lib/access';
 import { space } from '../lib/design/tokens';
 import { formatDate, formatDateTime } from '../lib/format';
@@ -29,6 +30,7 @@ export default function AccessScreen() {
   const query = useEntitlement();
   const mayManageStaff = usePermission('user.manage');
   const runsBusiness = usePermission('settings.manage');
+  const router = useRouter();
 
   if (query.isLoading) {
     return (
@@ -79,6 +81,9 @@ export default function AccessScreen() {
           Nobody has been switched off. The app never deactivates staff to fit an
           allowance — it says what is true and leaves the decision with the Owner.
         */}
+        {/* iOS, the Owner: each store's access, bought through Apple (docs/123). */}
+        {APPLE_IAP_AVAILABLE && runsBusiness ? <Button title={t('plans.nav')} onPress={() => router.push('/plans' as Href)} /> : null}
+
         {mayManageStaff && e.overLimit ? <InlineNotice tone="warning">{t('access.staff.over')}</InlineNotice> : null}
       </ScrollView>
     </Screen>

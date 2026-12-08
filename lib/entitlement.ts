@@ -121,6 +121,10 @@ export interface StoreAccess {
   paidUntil: string | null;
   complimentaryUntil: string | null;
   graceEndsAt: string | null;
+  /** 0140: access from an Apple Sandbox purchase (App Review); never paid time. Absent from older servers. */
+  sandboxUntil?: string | null;
+  /** 0139: what the store does — the App Store product that renews it. Absent from older servers. */
+  activity?: 'electronics' | 'money_agent' | 'both';
 }
 
 export interface Entitlement {
