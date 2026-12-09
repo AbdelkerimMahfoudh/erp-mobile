@@ -43,9 +43,10 @@ const SITE: Record<string, string> = { openURL: 'x.openURL(u);', 'window.open': 
  * One platform's export: the pinned sites, module by module, then the guard's refusal and what must be present —
  * unless `without` names a module to leave out — and the injected code last, on a line no module maps.
  */
-function exportWith(platform: 'web' | 'ios', injected = '', without = ''): string {
+function exportWith(platform: 'web' | 'ios', injected = '', without = '', extra: [string, string][] = []): string {
   const modules = new Map<string, string[]>();
   const add = (module: string, code: string) => modules.set(module, [...(modules.get(module) ?? []), code]);
+  for (const [module, code] of extra) add(module, code);
   for (const [call, pins] of Object.entries(auditor.CALL_SITES[platform] as Record<string, Record<string, number>>)) {
     for (const [module, count] of Object.entries(pins)) for (let i = 0; i < count; i++) add(module, SITE[call]);
   }
@@ -246,5 +247,55 @@ describe('words a screen could say', () => {
     caught('ios', ";(0,o.requireNativeViewManager)('ExpoDomWebViewModule');", 'web view library');
     const problems = findings(exportWith('web', ";n.p='200 MRU';"));
     assert.ok(problems.some((p: string) => p.startsWith('web: price string 200 MRU')), problems.join('; '));
+  });
+});
+
+describe('dependency exceptions: the reviewed expo-iap strings, and nothing else', () => {
+  const IOS = 'node_modules/expo-iap/build/modules/ios.js';
+  const ANDROID = 'node_modules/expo-iap/build/modules/android.js';
+  const SUBSCRIPTIONS = "Linking.openURL('https://apps.apple.com/account/subscriptions')";
+  /** Every reviewed string, each in the module that writes it, as minified code would hold it. */
+  const reviewed = (): [string, string][] =>
+    (auditor.DEPENDENCY_EXCEPTIONS as { module: string; text: string }[]).map(({ module, text }) => [module, `var s=r(3);async function f(){${text.startsWith('Linking') ? `await s.${text}` : `return ${JSON.stringify(text)}`}}`]);
+  const problems = (platform: 'web' | 'ios', extra: [string, string][], injected = '') => findings(exportWith(platform, injected, '', extra));
+
+  it('passes each reviewed string in the module that writes it, on a phone', () => {
+    assert.deepEqual(problems('ios', reviewed()), []);
+  });
+
+  it('still fails an external-payment link in the app’s own code', () => {
+    const own: [string, string] = ['/lib/pay-elsewhere.ts', "var s=r(3);s.Linking.openURL('https://pay.example.com/checkout?plan=12m')"];
+    const found = problems('ios', [...reviewed(), own]);
+    assert.ok(found.includes('ios: browser-opening call'), found.join('; ') || 'PASS');
+    assert.ok(found.some((p: string) => p.startsWith('ios: website link to') && p.includes('pay.example.com')), found.join('; ') || 'PASS');
+  });
+
+  it('still fails the very same Apple link written by the app, not by expo-iap', () => {
+    const found = problems('ios', [...reviewed(), ['/lib/manage.ts', `var s=r(3);s.${SUBSCRIPTIONS}`]]);
+    assert.ok(found.includes('ios: browser-opening call'), found.join('; ') || 'PASS');
+  });
+
+  it('still fails a reviewed string from another module of expo-iap, or from another package', () => {
+    for (const module of ['node_modules/expo-iap/build/index.js', 'node_modules/some-sdk/build/pay.js']) {
+      const found = problems('ios', [...reviewed(), [module, `var s=r(3);s.${SUBSCRIPTIONS}`]]);
+      assert.ok(found.includes('ios: browser-opening call'), `${module}: ${found.join('; ') || 'PASS'}`);
+    }
+  });
+
+  it('still fails an unexpected match inside a reviewed module: another address, another call', () => {
+    const found = problems('ios', reviewed().map(([m, c]): [string, string] => (m === IOS ? [m, `${c};s.Linking.openURL('https://apps.apple.com/app/id1')`] : [m, c])));
+    assert.ok(found.includes('ios: browser-opening call'), found.join('; ') || 'PASS');
+    const host = problems('ios', reviewed().map(([m, c]): [string, string] => (m === ANDROID ? [m, `${c};var w="https://shop.example.com/buy"`] : [m, c])));
+    assert.ok(host.some((p: string) => p.startsWith('ios: website link to') && p.includes('shop.example.com')), host.join('; ') || 'PASS');
+  });
+
+  it('does not apply on the web: expo-iap stays out of the web bundle', () => {
+    const found = problems('web', reviewed());
+    assert.ok(found.includes('web: browser-opening call'), found.join('; ') || 'PASS');
+  });
+
+  it('fails an exception that no longer matches its shipped module, so it is reviewed and removed', () => {
+    const found = problems('ios', reviewed().map(([m, c]): [string, string] => (m === IOS ? [m, 'var s=r(3);'] : [m, c])));
+    assert.ok(found.includes('ios: browser-opening call'), found.join('; ') || 'PASS');
   });
 });

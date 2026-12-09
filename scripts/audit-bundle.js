@@ -144,6 +144,54 @@ const CALL_SITES = {
 };
 const CALLS = ['openURL', 'window.open', 'navigation'];
 
+/**
+ * Exact strings a reviewed dependency writes that the audit would otherwise name (docs/126 §5). Each one is taken out
+ * of the text the checks read ONLY where the source map says that dependency module wrote it, on the platforms listed,
+ * and only while the installed version is the one reviewed. The same string anywhere else (the app's own code, another
+ * package) is still found. An exception that no longer matches, or a package at another version, is itself a finding,
+ * so an upgrade is reviewed again.
+ *
+ * expo-iap 6.7.2 (Apple In-App Purchase, docs/123): its subscription-management deep links, never called by the app
+ * (`lib/apple-iap/native-kit.ts` sells non-renewing subscriptions and has no "manage subscription" action), and its
+ * developer-facing documentation links in error and console messages. The web build carries none of it
+ * (`native-kit.web.ts`).
+ */
+const DEPENDENCY_EXCEPTIONS = [
+  { pkg: 'expo-iap', version: '6.7.2', platforms: ['ios', 'android'], module: 'node_modules/expo-iap/build/modules/ios.js', text: "Linking.openURL('https://apps.apple.com/account/subscriptions')" },
+  { pkg: 'expo-iap', version: '6.7.2', platforms: ['ios', 'android'], module: 'node_modules/expo-iap/build/modules/android.js', text: 'https://play.google.com/store/account/subscriptions?package=' },
+  { pkg: 'expo-iap', version: '6.7.2', platforms: ['ios', 'android'], module: 'node_modules/expo-iap/build/modules/android.js', text: 'Linking.openURL(c)' },
+  { pkg: 'expo-iap', version: '6.7.2', platforms: ['ios', 'android'], module: 'node_modules/expo-iap/build/index.js', text: 'https://openiap.dev/docs/apis/request-purchase' },
+  { pkg: 'expo-iap', version: '6.7.2', platforms: ['ios', 'android'], module: 'node_modules/expo-iap/build/utils/firstPurchaseNotice.js', text: 'https://openiap.dev/showcase' },
+  { pkg: 'expo-iap', version: '6.7.2', platforms: ['ios', 'android'], module: 'node_modules/expo-iap/build/kit-api.js', text: 'https://kit.openiap.dev' },
+];
+
+/** The version of a package as installed next to this script, or null. */
+function installedVersion(pkg) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'node_modules', pkg, 'package.json'), 'utf8')).version;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The bundle with each dependency exception blanked where — and only where — its own module wrote it. Offsets are
+ * kept (same length), so every other check still locates what it finds. Returns the text and what was taken out.
+ */
+function withoutExceptions(raw, at, platform, exceptions = DEPENDENCY_EXCEPTIONS) {
+  let out = raw;
+  const used = new Set();
+  for (const ex of exceptions) {
+    if (!ex.platforms.includes(platform)) continue;
+    for (let i = raw.indexOf(ex.text); i !== -1; i = raw.indexOf(ex.text, i + 1)) {
+      if (at(i) !== ex.module || at(i + ex.text.length - 1) !== ex.module) continue;
+      out = out.slice(0, i) + ' '.repeat(ex.text.length) + out.slice(i + ex.text.length);
+      used.add(ex);
+    }
+  }
+  return { text: out, used };
+}
+
 /** The attributes that point an element somewhere: a link's, an SVG link's, a form's and a button's target. */
 const POINTING = /^(?:xlink:)?href$|^(?:form)?action$/i;
 /**
@@ -546,7 +594,7 @@ function audit(dirs, apiOrigin = (process.env.EXPO_PUBLIC_API_ORIGIN ?? '').trim
   const platformOf = (name) => {
     if (!platforms.has(name)) {
       platforms.set(name, {
-        files: 0, chars: 0, text: '', modules: new Set(), found: new Map(), calls: Object.fromEntries(CALLS.map((c) => [c, new Map()])), unparsed: [], hosts: new Set(), amounts: new Set(),
+        files: 0, chars: 0, text: '', modules: new Set(), exceptionsUsed: new Set(), found: new Map(), calls: Object.fromEntries(CALLS.map((c) => [c, new Map()])), unparsed: [], hosts: new Set(), amounts: new Set(),
       });
     }
     return platforms.get(name);
@@ -572,7 +620,13 @@ function audit(dirs, apiOrigin = (process.env.EXPO_PUBLIC_API_ORIGIN ?? '').trim
       if (/^www\.bundle[\\/]/.test(rel)) report(p, 'web view library', `${rel}: a web page shipped inside the native app (an Expo DOM component renders in a web view)`);
 
       const raw = fs.readFileSync(file, 'utf8');
-      const text = decode(raw);
+      const mapFile = `${file}.map`;
+      const map = rel.endsWith('.js') && fs.existsSync(mapFile) ? flatten(JSON.parse(fs.readFileSync(mapFile, 'utf8'))) : null;
+      const at = moduleAt(raw, map);
+      // Reviewed dependency strings, blanked where their own module wrote them; the parser below still reads `raw`.
+      const { text: checked, used } = map ? withoutExceptions(raw, at, name) : { text: raw, used: new Set() };
+      for (const ex of used) p.exceptionsUsed.add(ex);
+      const text = decode(checked);
       p.files += 1;
       p.chars += text.length;
       p.text += '\n' + text;
@@ -597,8 +651,6 @@ function audit(dirs, apiOrigin = (process.env.EXPO_PUBLIC_API_ORIGIN ?? '').trim
       }
       if (!rel.endsWith('.js')) continue;
 
-      const mapFile = `${file}.map`;
-      const map = fs.existsSync(mapFile) ? flatten(JSON.parse(fs.readFileSync(mapFile, 'utf8'))) : null;
       if (!map && own) problems.push(`${rel}: no source map — export with --source-maps, so every bundled module can be checked`);
       if (map) {
         map.sources.forEach((source, i) => {
@@ -622,8 +674,7 @@ function audit(dirs, apiOrigin = (process.env.EXPO_PUBLIC_API_ORIGIN ?? '').trim
         });
       }
 
-      const at = moduleAt(raw, map);
-      for (let i = raw.indexOf('openURL'); i !== -1; i = raw.indexOf('openURL', i + 1)) count(p.calls.openURL, at(i));
+      for (let i = checked.indexOf('openURL'); i !== -1; i = checked.indexOf('openURL', i + 1)) count(p.calls.openURL, at(i));
       let program;
       try {
         program = parse(raw, { sourceType: 'script', allowReturnOutsideFunction: true }).program;
@@ -653,6 +704,14 @@ function audit(dirs, apiOrigin = (process.env.EXPO_PUBLIC_API_ORIGIN ?? '').trim
 
   const total = (table) => [...table.values()].reduce((a, b) => a + b, 0);
   for (const [platform, p] of platforms) {
+    // A dependency exception holds only for the version reviewed, and only while it still matches what is shipped.
+    const shipped = (module) => [...p.modules].some((s) => moduleName(s) === module);
+    for (const ex of DEPENDENCY_EXCEPTIONS) {
+      if (!ex.platforms.includes(platform) || !shipped(ex.module)) continue;
+      const version = installedVersion(ex.pkg);
+      if (version !== ex.version) report(p, 'browser-opening call', `dependency exception for ${ex.pkg} was reviewed at ${ex.version}, installed ${version ?? 'unknown'} — review ${ex.module} again`);
+      else if (!p.exceptionsUsed.has(ex)) report(p, 'browser-opening call', `dependency exception no longer matches: ${JSON.stringify(ex.text)} in ${ex.module} — review and remove it`);
+    }
     // A call site that is not pinned — or a pin no longer met — is a browser-opening call until somebody looks.
     // What is counted on the parsed tree is unknown for a bundle that could not be parsed (itself a finding).
     const sites = (p.unparsed.length ? ['openURL'] : CALLS).map((call) => {
@@ -715,7 +774,7 @@ function audit(dirs, apiOrigin = (process.env.EXPO_PUBLIC_API_ORIGIN ?? '').trim
   return { platforms, problems, lines };
 }
 
-module.exports = { audit, CALL_SITES, GUARD, PRESENT, SHOP_AMOUNTS };
+module.exports = { audit, CALL_SITES, DEPENDENCY_EXCEPTIONS, GUARD, PRESENT, SHOP_AMOUNTS };
 
 if (require.main === module) {
   const dirs = process.argv.slice(2);
