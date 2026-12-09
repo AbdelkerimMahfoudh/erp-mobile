@@ -12,6 +12,7 @@ import { BRANCH_REQUESTS_KEY, isWaiting, type BranchRequest } from '../lib/branc
 import { space } from '../lib/design/tokens';
 import { useEntitlement, type StoreAccess } from '../lib/entitlement';
 import { formatDate } from '../lib/format';
+import { displayName } from '../lib/display-name';
 import { useTranslation, type TranslationKey } from '../lib/i18n';
 import { usePermission } from '../lib/permissions';
 import { qk } from '../lib/query-keys';
@@ -27,7 +28,7 @@ import { planLine, type PlanTarget } from '../lib/apple-iap/plan-lines';
  * other way to pay is mentioned (App Store guideline 3.1.3).
  */
 export default function PlansScreen() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const runsBusiness = usePermission('settings.manage');
   const entitlement = useEntitlement();
   const requests = useQuery({ queryKey: BRANCH_REQUESTS_KEY, queryFn: () => api.get<BranchRequest[]>('/branches/requests'), enabled: runsBusiness });
@@ -124,12 +125,12 @@ export default function PlansScreen() {
         {stores.map((s) => (
           <Card key={s.branchId} style={styles.card}>
             <View style={styles.head}>
-              <Text variant="bodyStrong">{s.name}</Text>
+              <Text variant="bodyStrong">{displayName(s, language)}</Text>
               <Chip size="sm" dot tone={s.canWrite ? 'success' : 'danger'} label={t(`plans.state.${stateWord(s.state)}` as TranslationKey)} />
             </View>
             <Text variant="caption" tone="secondary">{t(`plans.activity.${s.activity ?? 'electronics'}` as TranslationKey)}</Text>
             <StoreEnd store={s} />
-            {offers({ kind: 'store', id: s.branchId, name: s.name, until: runningEnd(s) }, s.activity ?? 'electronics')}
+            {offers({ kind: 'store', id: s.branchId, name: displayName(s, language), until: runningEnd(s) }, s.activity ?? 'electronics')}
           </Card>
         ))}
 
