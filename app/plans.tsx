@@ -6,8 +6,9 @@ import { RotateCcw } from 'lucide-react-native';
 import { Button, Card, Chip, EmptyState, InlineNotice, PermissionNotice, Screen, SkeletonList, Text } from '../components/ui';
 import { api } from '../lib/api-client';
 import { APPLE_IAP_AVAILABLE, restore, startPurchase, storeKit, type Kit, type KitProduct } from '../lib/apple-iap/storekit';
-import { OFFER_MONTHS, storeProductId, allStoreProductIds, type OfferMonths, type StoreActivity } from '../lib/apple-iap/products';
-import type { IntentTarget } from '../lib/apple-iap/api';
+import { OFFER_MONTHS, storeProductId, seatProductId, allProductIds, type OfferMonths, type StoreActivity } from '../lib/apple-iap/products';
+import { seatOffers, type IntentTarget } from '../lib/apple-iap/api';
+import { needsRenewalFirst, seatLines, type SeatLine } from '../lib/apple-iap/seat-lines';
 import { BRANCH_REQUESTS_KEY, isWaiting, type BranchRequest } from '../lib/branch-requests';
 import { space } from '../lib/design/tokens';
 import { useEntitlement, type StoreAccess } from '../lib/entitlement';
@@ -24,7 +25,9 @@ import { planLine, type PlanTarget } from '../lib/apple-iap/plan-lines';
  *
  * Every store with its state and the date it runs to — shown BEFORE anything can be bought — then "Add 1, 3 or 12
  * months" for that one store, at Apple's price, through Apple's sheet. A store added in the app and still waiting is
- * bought the same way. Purchases never renew. Restore purchases is at the bottom. No website, no other price, no
+ * bought the same way. An extra seat for a store is offered only for a duration its paid access contains, with the
+ * seat's exact start and end shown first (D3); the server refuses anything else. Prices are Apple's localized ones
+ * (StoreKit `displayPrice`), never written in the app. Purchases never renew. Restore purchases is at the bottom. No website, no other price, no
  * other way to pay is mentioned (App Store guideline 3.1.3).
  */
 export default function PlansScreen() {
@@ -42,7 +45,7 @@ export default function PlansScreen() {
     void (async () => {
       try {
         await kit.connect();
-        const found = await kit.products(allStoreProductIds());
+        const found = await kit.products(allProductIds());
         setPrices(Object.fromEntries(found.map((p) => [p.id, p])));
       } catch {
         setPrices({});
@@ -79,6 +82,29 @@ export default function PlansScreen() {
             .finally(() => {
               setBusy(null);
               refresh();
+            });
+        },
+      },
+    ]);
+  };
+
+  const buySeat = (storeId: string, storeName: string, line: Extract<SeatLine, { kind: 'buy' }>) => {
+    if (!kit) return;
+    const productId = seatProductId(line.months);
+    // The seat's exact dates, before Apple's sheet. The server checks the same rule again when the intent is made.
+    Alert.alert(t('plans.confirm.title', { store: storeName }), t('plans.seats.confirm', { start: formatDate(line.startsAt), end: formatDate(line.endsAt) }), [
+      { text: t('action.cancel'), style: 'cancel' },
+      {
+        text: t('plans.confirm.continue'),
+        onPress: () => {
+          setBusy(productId + storeId);
+          startPurchase(kit, productId, { targetKind: 'seat', branchId: storeId })
+            .then(() => toast.success(t('plans.purchase.sent')))
+            .catch((e: unknown) => toast.error(String((e as { message?: string })?.message ?? '').includes('store_renewal_required') ? t('plans.seats.renewalRequired') : t('plans.purchase.failed')))
+            .finally(() => {
+              setBusy(null);
+              refresh();
+              void queryClient.invalidateQueries({ queryKey: ['apple-seat-offers', storeId] });
             });
         },
       },
@@ -131,6 +157,7 @@ export default function PlansScreen() {
             <Text variant="caption" tone="secondary">{t(`plans.activity.${s.activity ?? 'electronics'}` as TranslationKey)}</Text>
             <StoreEnd store={s} />
             {offers({ kind: 'store', id: s.branchId, name: displayName(s, language), until: runningEnd(s) }, s.activity ?? 'electronics')}
+            <SeatSection storeId={s.branchId} storeName={displayName(s, language)} prices={prices} busy={busy} onBuy={buySeat} />
           </Card>
         ))}
 
@@ -168,6 +195,51 @@ function runningEnd(s: StoreAccess): string | null {
   const now = Date.now();
   const ends = [s.paidUntil, s.trialEndsAt, s.complimentaryUntil, s.sandboxUntil].filter((d): d is string => !!d && Date.parse(d) > now);
   return ends.sort().at(-1) ?? null;
+}
+
+/** Extra seats for one store (D3): each duration with its dates, or why the store must be renewed first. */
+function SeatSection({ storeId, storeName, prices, busy, onBuy }: {
+  storeId: string;
+  storeName: string;
+  prices: Record<string, KitProduct>;
+  busy: string | null;
+  onBuy: (storeId: string, storeName: string, line: Extract<SeatLine, { kind: 'buy' }>) => void;
+}) {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ['apple-seat-offers', storeId], queryFn: () => seatOffers(storeId) });
+  const lines = seatLines(q.data);
+  if (lines.length === 0) return null;
+  const paidUntil = q.data?.paidUntil ?? null;
+  return (
+    <View style={styles.offers}>
+      <Text variant="bodyStrong">{t('plans.seats.title')}</Text>
+      <Text variant="caption" tone="secondary">{t('plans.seats.hint')}</Text>
+      {needsRenewalFirst(lines) ? (
+        <InlineNotice tone="warning">{paidUntil ? t('plans.seats.renewFirst.until', { date: formatDate(paidUntil) }) : t('plans.seats.renewFirst.none')}</InlineNotice>
+      ) : (
+        lines.map((l) => {
+          const p = prices[seatProductId(l.months)];
+          const dates = t('plans.seats.dates', { start: formatDate(l.startsAt), end: formatDate(l.endsAt) });
+          return l.kind === 'buy' ? (
+            <View key={l.months}>
+              <Button
+                variant="secondary"
+                title={t(`plans.seats.add.${l.months}` as TranslationKey, { price: p?.displayPrice ?? '…' })}
+                disabled={!p || busy !== null}
+                loading={busy === seatProductId(l.months) + storeId}
+                onPress={() => onBuy(storeId, storeName, l)}
+              />
+              <Text variant="caption" tone="secondary">{dates}</Text>
+            </View>
+          ) : (
+            <Text key={l.months} variant="caption" tone="tertiary">
+              {t('plans.seats.tooLong', { months: l.months, end: formatDate(l.endsAt), date: paidUntil ? formatDate(paidUntil) : '—' })}
+            </Text>
+          );
+        })
+      )}
+    </View>
+  );
 }
 
 function StoreEnd({ store }: { store: StoreAccess }) {
