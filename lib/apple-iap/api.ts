@@ -16,11 +16,34 @@ export interface ApplePurchaseRecord {
   purchaseDate: string;
 }
 
-export type IntentTarget = { targetKind: 'store'; branchId: string } | { targetKind: 'store_request'; requestId: string };
+export type IntentTarget =
+  | { targetKind: 'store'; branchId: string }
+  | { targetKind: 'store_request'; requestId: string }
+  | { targetKind: 'seat'; branchId: string };
+
+/** One extra-seat duration for one store (D3): its exact dates, and whether the store's paid coverage contains it. */
+export interface SeatOffer {
+  months: 1 | 3 | 12;
+  startsAt: string;
+  endsAt: string;
+  eligible: boolean;
+  reason: 'store_renewal_required' | null;
+}
+
+export interface SeatOffers {
+  /** False until seats are on sale (server `APPLE_SEATS_ENABLED`). */
+  available: boolean;
+  paidUntil: string | null;
+  offers: SeatOffer[];
+}
+
+export function seatOffers(branchId: string) {
+  return api.get<SeatOffers>(`/billing/apple/seat-offers?branchId=${encodeURIComponent(branchId)}`);
+}
 
 /** Reserve a purchase: the token Apple carries back, binding the charge to this business and store. */
 export function createIntent(productId: string, target: IntentTarget) {
-  return api.post<{ appAccountToken: string; expiresAt: string }>('/billing/apple/intents', { productId, ...target });
+  return api.post<{ appAccountToken: string; expiresAt: string; seat?: { startsAt: string; endsAt: string } }>('/billing/apple/intents', { productId, ...target });
 }
 
 /** Deliver one signed transaction (a purchase, or an unfinished one found at launch). Safe to repeat. */
