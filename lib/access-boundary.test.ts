@@ -674,7 +674,7 @@ const PACKAGES = [
   'expo-haptics', 'expo-image', 'expo-image-picker', 'expo-localization', 'expo-notifications', 'expo-print', 'expo-router', 'expo-secure-store', 'expo-sharing',
   'expo-splash-screen', 'expo-status-bar', 'lucide-react-native', 'react', 'react-native', 'react-native-gesture-handler',
   'react-native-reanimated', 'react-native-safe-area-context', 'react-native-svg', 'zustand',
-  // Apple In-App Purchase (docs/123, owner D1 2026-12-08): StoreKit only, imported by lib/apple-iap/storekit.ts alone.
+  // Apple In-App Purchase (docs/123, owner D1 2026-12-08): StoreKit only, imported by lib/apple-iap/native-kit.ts alone (the web build uses native-kit.web.ts).
   'expo-iap',
 ];
 /** The third-party packages a module imports — `@scope/name` or `name`, without the path inside it. */
