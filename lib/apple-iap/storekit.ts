@@ -34,6 +34,8 @@ export interface Kit {
   owned(): Promise<KitPurchase[]>;
   jwsOf(transactionId: string): Promise<string | null>;
   finish(p: KitPurchase): Promise<void>;
+  /** Apple's own refund request sheet for this product's latest transaction (StoreKit `beginRefundRequest`). Optional: a test kit may leave it out. */
+  requestRefund?(productId: string): Promise<'submitted' | 'cancelled' | 'unknown'>;
 }
 
 export type SettleResult = { kind: 'recorded'; outcome: TransactionOutcome } | { kind: 'retry_later' };

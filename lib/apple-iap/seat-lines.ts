@@ -1,4 +1,4 @@
-import type { SeatOffer, SeatOffers } from './api';
+import type { HeldSeat, SeatOffer, SeatOffers } from './api';
 
 /**
  * What the Plans screen says about extra seats for one store (D3, settled 2026-12-09). The server decides
@@ -20,6 +20,15 @@ export function seatLines(view: SeatOffers | undefined): SeatLine[] {
       ? { kind: 'buy', months: o.months, startsAt: o.startsAt, endsAt: o.endsAt }
       : { kind: 'renew_first', months: o.months, startsAt: o.startsAt, endsAt: o.endsAt, paidUntil: view.paidUntil },
   );
+}
+
+/**
+ * Held seat purchases (R1): charged by Apple, not started because the store's coverage no longer contains the term.
+ * Shown whether or not seats are on sale, each with why, the paid end that would start it, the dates it would run, and
+ * the refund request (offered at once; the reminder is a second, stronger line after 30 days).
+ */
+export function heldLines(view: SeatOffers | undefined): HeldSeat[] {
+  return [...(view?.held ?? [])].sort((a, b) => a.purchasedAt.localeCompare(b.purchasedAt));
 }
 
 /** True when no duration fits: the section shows one "renew the store first" notice. */

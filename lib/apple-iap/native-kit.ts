@@ -27,6 +27,10 @@ export function storeKit(): Kit {
     unfinished: async () => ((await iap.getPendingTransactionsIOS()) ?? []).map(asKit),
     owned: async () => ((await iap.getAvailablePurchases()) ?? []).map(asKit),
     jwsOf: async (id) => (await iap.getTransactionJwsIOS(id)) ?? null,
+    requestRefund: async (sku) => {
+      const status = await iap.beginRefundRequestIOS(sku);
+      return status === 'success' ? 'submitted' : status === 'userCancelled' ? 'cancelled' : 'unknown';
+    },
     finish: async (p) => {
       await iap.finishTransaction({ purchase: { id: p.id, productId: p.productId, purchaseToken: p.purchaseToken } as never, isConsumable: false });
     },

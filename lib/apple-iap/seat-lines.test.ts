@@ -36,3 +36,15 @@ test('the catalogue loads nine store and three seat products', () => {
   assert.equal(allProductIds().length, 12);
   assert.equal(seatProductId(3), 'mr.tsxmr.dukanerp.seat.3m');
 });
+
+test('held seat purchases are shown even when seats are not on sale, oldest first', async () => {
+  const { heldLines } = await import('./seat-lines.ts');
+  const h = (id: string, at: string, reminder = false) => ({
+    transactionId: id, productId: 'mr.tsxmr.dukanerp.seat.1m', months: 1 as const, purchasedAt: at, heldSince: at, reason: 'store_coverage_too_short' as const,
+    requiredPaidUntil: '2027-03-14T00:00:00.000Z', wouldRun: { startsAt: '2027-02-14T00:00:00.000Z', endsAt: '2027-03-14T00:00:00.000Z' }, refundAvailable: true, refundReminder: reminder,
+  });
+  const v = { ...view(null, [false, false, false], false), held: [h('2', '2027-02-14T00:00:00.000Z'), h('1', '2027-02-01T00:00:00.000Z', true)] };
+  assert.deepEqual(seatLines(v), []);
+  assert.deepEqual(heldLines(v).map((x) => [x.transactionId, x.refundAvailable, x.refundReminder]), [['1', true, true], ['2', true, false]]);
+  assert.deepEqual(heldLines(undefined), []);
+});

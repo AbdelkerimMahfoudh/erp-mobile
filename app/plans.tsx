@@ -8,7 +8,7 @@ import { api } from '../lib/api-client';
 import { APPLE_IAP_AVAILABLE, restore, startPurchase, storeKit, type Kit, type KitProduct } from '../lib/apple-iap/storekit';
 import { OFFER_MONTHS, storeProductId, seatProductId, allProductIds, type OfferMonths, type StoreActivity } from '../lib/apple-iap/products';
 import { seatOffers, type IntentTarget } from '../lib/apple-iap/api';
-import { needsRenewalFirst, seatLines, type SeatLine } from '../lib/apple-iap/seat-lines';
+import { heldLines, needsRenewalFirst, seatLines, type SeatLine } from '../lib/apple-iap/seat-lines';
 import { BRANCH_REQUESTS_KEY, isWaiting, type BranchRequest } from '../lib/branch-requests';
 import { space } from '../lib/design/tokens';
 import { useEntitlement, type StoreAccess } from '../lib/entitlement';
@@ -111,6 +111,20 @@ export default function PlansScreen() {
     ]);
   };
 
+  /** Apple's own refund sheet for a held seat purchase. Apple decides; the server hears of it by notification. */
+  const requestRefund = (productId: string) => {
+    if (!kit?.requestRefund) return toast.error(t('plans.seats.refund.failed'));
+    setBusy('refund:' + productId);
+    kit
+      .requestRefund(productId)
+      .then((r) => (r === 'submitted' ? toast.success(t('plans.seats.refund.sent')) : undefined))
+      .catch(() => toast.error(t('plans.seats.refund.failed')))
+      .finally(() => {
+        setBusy(null);
+        refresh();
+      });
+  };
+
   const onRestore = () => {
     if (!kit) return;
     setBusy('restore');
@@ -157,7 +171,7 @@ export default function PlansScreen() {
             <Text variant="caption" tone="secondary">{t(`plans.activity.${s.activity ?? 'electronics'}` as TranslationKey)}</Text>
             <StoreEnd store={s} />
             {offers({ kind: 'store', id: s.branchId, name: displayName(s, language), until: runningEnd(s) }, s.activity ?? 'electronics')}
-            <SeatSection storeId={s.branchId} storeName={displayName(s, language)} prices={prices} busy={busy} onBuy={buySeat} />
+            <SeatSection storeId={s.branchId} storeName={displayName(s, language)} prices={prices} busy={busy} onBuy={buySeat} onRefund={requestRefund} />
           </Card>
         ))}
 
@@ -198,23 +212,44 @@ function runningEnd(s: StoreAccess): string | null {
 }
 
 /** Extra seats for one store (D3): each duration with its dates, or why the store must be renewed first. */
-function SeatSection({ storeId, storeName, prices, busy, onBuy }: {
+function SeatSection({ storeId, storeName, prices, busy, onBuy, onRefund }: {
   storeId: string;
   storeName: string;
   prices: Record<string, KitProduct>;
   busy: string | null;
   onBuy: (storeId: string, storeName: string, line: Extract<SeatLine, { kind: 'buy' }>) => void;
+  onRefund: (productId: string) => void;
 }) {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ['apple-seat-offers', storeId], queryFn: () => seatOffers(storeId) });
   const lines = seatLines(q.data);
-  if (lines.length === 0) return null;
+  const held = heldLines(q.data);
+  if (lines.length === 0 && held.length === 0) return null;
   const paidUntil = q.data?.paidUntil ?? null;
   return (
     <View style={styles.offers}>
       <Text variant="bodyStrong">{t('plans.seats.title')}</Text>
       <Text variant="caption" tone="secondary">{t('plans.seats.hint')}</Text>
-      {needsRenewalFirst(lines) ? (
+      {held.map((h) => (
+        <InlineNotice key={h.transactionId} tone="warning">
+          {[
+            t('plans.seats.held.why', { months: h.months, date: formatDate(h.purchasedAt) }),
+            t('plans.seats.held.start', { date: formatDate(h.requiredPaidUntil), months: h.months, start: formatDate(h.wouldRun.startsAt), end: formatDate(h.wouldRun.endsAt) }),
+            h.refundReminder ? t('plans.seats.held.reminder') : t('plans.seats.held.refundHint'),
+          ].join('\n\n')}
+        </InlineNotice>
+      ))}
+      {held.map((h) => (
+        <Button
+          key={'refund' + h.transactionId}
+          variant="ghost"
+          title={t('plans.seats.held.refund')}
+          disabled={busy !== null}
+          loading={busy === 'refund:' + h.productId}
+          onPress={() => onRefund(h.productId)}
+        />
+      ))}
+      {lines.length === 0 ? null : needsRenewalFirst(lines) ? (
         <InlineNotice tone="warning">{paidUntil ? t('plans.seats.renewFirst.until', { date: formatDate(paidUntil) }) : t('plans.seats.renewFirst.none')}</InlineNotice>
       ) : (
         lines.map((l) => {
