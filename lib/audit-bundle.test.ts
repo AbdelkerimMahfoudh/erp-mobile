@@ -240,6 +240,22 @@ describe('words a screen could say', () => {
     assert.ok(findings(page).includes(`web: ${named}`), 'a page rendered ahead of time');
   });
 
+  it('the authorized Plans screen may say "additional seat"; the same words anywhere else, or with a written price, are found', () => {
+    const price = 'price of the app’s own access';
+    const ar = (key: string) => auditor.PLANS_SENTENCES.find((s: string) => s.length > 0 && key === s);
+    // Plans' own sentences, as the catalogue writes them, pass in any of the three languages.
+    const plansAr = "مقعد إضافي في هذا المتجر";
+    const plansEn = 'Additional seat at this store';
+    assert.ok(ar(auditor.PLANS_SENTENCES.find((s: string) => s.includes('اضافي في هذا المتجر'))), 'the Arabic Plans title is read');
+    for (const text of [plansAr, plansEn]) assert.ok(!findings(exportWith('ios', `;n.x=${JSON.stringify(text)};`)).includes(`ios: ${price}`), text);
+    // Elsewhere: an additional seat priced, or "per seat", or an Arabic seat sentence that is not Plans' own.
+    caught('ios', ";n.x='Additional seat: 100';", price);
+    caught('ios', ";n.x='مقعد إضافي للموظف الجديد';", price);
+    caught('ios', ";n.x='لكل مقعد شهريًا';", price);
+    // A written amount is never exempt, even beside Plans' own words.
+    caught('ios', `;n.x=${JSON.stringify(plansAr + ' 100 أوقية')};`, price);
+  });
+
   it('a price of the app’s own access, a website, a QR encoder, a web view', () => {
     caught('web', ";n.p='500 MRU per month';", 'price of the app’s own access');
     caught('web', ";n.site='https://dukan.tsx-mr.com';", 'website address');

@@ -282,6 +282,28 @@ function trialSentences() {
   return sentences;
 }
 const TRIAL_SENTENCES = trialSentences();
+
+/**
+ * The authorized Plans screen's own sentences (docs/123, owner D1 2026-12-08; D3 2026-12-09): the iOS screen that sells
+ * store time and additional seats through Apple's In-App Purchase. `lib/access-boundary.test.ts` already lets its
+ * `plans.*` keys say so in the source; the bundle reads every string at once, so without this the same sentences
+ * ("additional seat", "مقعد إضافي") are found here. Only the "price of the app's own access" check skips them, and
+ * only a sentence that carries no amount: a written price (digits with MRU, أوقية, ouguiya) is never exempt — Apple's
+ * localized price arrives at run time from StoreKit. Any other place saying the same words is still found.
+ */
+function plansSentences() {
+  const sentences = new Set();
+  for (const lang of ['en', 'fr', 'ar']) {
+    const src = fs.readFileSync(path.join(ROOT, 'lib', 'i18n', `${lang}.ts`), 'utf8');
+    for (const m of src.matchAll(/^\s*'(plans\.[\w.]+)':\s*'((?:[^'\\]|\\.)*)',\s*$/gm)) {
+      const said = rules.normalizeWords(m[2].replace(/\\(.)/g, '$1'));
+      if (said && !new RegExp(AMOUNT.source, AMOUNT.flags.replace('g', '')).test(said)) sentences.add(said);
+    }
+  }
+  return [...sentences].sort((a, b) => b.length - a.length);
+}
+const PLANS_SENTENCES = plansSentences();
+const withoutPlans = (words) => PLANS_SENTENCES.reduce((rest, s) => rest.split(s).join(' '), words);
 /** The names the code knows the trial by (`rules.TRIAL_NAME`), wherever they sit in a page's text. */
 const TRIAL_NAMES = new RegExp(rules.TRIAL_NAME.source.replace(/^\^|\$$/g, ''), 'g');
 /** A page's text as a reader sees it: its entities decoded. */
@@ -638,8 +660,10 @@ function audit(dirs, apiOrigin = (process.env.EXPO_PUBLIC_API_ORIGIN ?? '').trim
         const m = rest.match(rules.TRIAL_WORDS);
         if (m) report(p, 'trial named outside its approved sentences', `${rel}: …${sample(rest, m.index, m[0].length)}…`);
       }
+      const unplanned = withoutPlans(words);
       for (const [check, pattern] of WORDS) {
-        for (const m of words.matchAll(new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g'))) report(p, check, `${rel}: …${sample(words, m.index, m[0].length)}…`);
+        const scope = check === 'price of the app’s own access' ? unplanned : words;
+        for (const m of scope.matchAll(new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g'))) report(p, check, `${rel}: …${sample(scope, m.index, m[0].length)}…`);
       }
       for (const [check, pattern] of [...CODE, ...rules.ROUTES]) {
         for (const m of text.matchAll(new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g'))) report(p, check, `${rel}: …${sample(text, m.index, m[0].length)}…`);
@@ -774,7 +798,7 @@ function audit(dirs, apiOrigin = (process.env.EXPO_PUBLIC_API_ORIGIN ?? '').trim
   return { platforms, problems, lines };
 }
 
-module.exports = { audit, CALL_SITES, DEPENDENCY_EXCEPTIONS, GUARD, PRESENT, SHOP_AMOUNTS };
+module.exports = { audit, CALL_SITES, DEPENDENCY_EXCEPTIONS, GUARD, PRESENT, SHOP_AMOUNTS, PLANS_SENTENCES };
 
 if (require.main === module) {
   const dirs = process.argv.slice(2);
