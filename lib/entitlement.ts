@@ -125,6 +125,8 @@ export interface StoreAccess {
   sandboxUntil?: string | null;
   /** 0139: what the store does — the App Store product that renews it. Absent from older servers. */
   activity?: 'electronics' | 'money_agent' | 'both';
+  /** 0143 (D5): paid ranges from now, split around Apple refund gaps. Absent from older servers. */
+  paidCoverage?: Array<{ startsAt: string; endsAt: string }>;
 }
 
 export interface Entitlement {

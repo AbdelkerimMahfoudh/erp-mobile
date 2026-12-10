@@ -19,6 +19,7 @@ import { usePermission } from '../lib/permissions';
 import { qk } from '../lib/query-keys';
 import { toast } from '../lib/toast';
 import { planLine, type PlanTarget } from '../lib/apple-iap/plan-lines';
+import { splitCoverage } from '../lib/store-coverage';
 
 /**
  * Plans and access (iOS, Owner; docs/123 §5).
@@ -236,6 +237,7 @@ function SeatSection({ storeId, storeName, prices, busy, onBuy, onRefund }: {
             t('plans.seats.held.why', { months: h.months, date: formatDate(h.purchasedAt) }),
             t('plans.seats.held.start', { date: formatDate(h.requiredPaidUntil), months: h.months, start: formatDate(h.wouldRun.startsAt), end: formatDate(h.wouldRun.endsAt) }),
             h.refundReminder ? t('plans.seats.held.reminder') : t('plans.seats.held.refundHint'),
+            t('plans.seats.held.refundTarget', { months: h.months }),
           ].join('\n\n')}
         </InlineNotice>
       ))}
@@ -280,6 +282,20 @@ function SeatSection({ storeId, storeName, prices, busy, onBuy, onRefund }: {
 function StoreEnd({ store }: { store: StoreAccess }) {
   const { t } = useTranslation();
   if (store.state === 'locked') return <Text variant="body">{t('plans.end.locked')}</Text>;
+  // D5: paid time split by an Apple refund — each range shown, never one "active until" across the gap.
+  const split = splitCoverage(store.paidCoverage, Date.now());
+  if (split) {
+    return (
+      <View>
+        <Text variant="body">{t('plans.end.split')}</Text>
+        {split.map((l) => (
+          <Text key={l.kind + l.startsAt} variant="caption" tone={l.kind === 'paid' ? undefined : 'secondary'}>
+            {t(l.kind === 'paid' ? 'plans.end.paidRange' : 'plans.end.uncoveredRange', { start: formatDate(l.startsAt), end: formatDate(l.endsAt) })}
+          </Text>
+        ))}
+      </View>
+    );
+  }
   const end = runningEnd(store);
   if (end) return <Text variant="body">{t('plans.end.until', { date: formatDate(end) })}</Text>;
   return <Text variant="body">{t('plans.end.ended')}</Text>;
