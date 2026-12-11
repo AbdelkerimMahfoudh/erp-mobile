@@ -11,7 +11,7 @@ import { seatOffers, type IntentTarget } from '../lib/apple-iap/api';
 import { heldLines, needsRenewalFirst, seatLines, type SeatLine } from '../lib/apple-iap/seat-lines';
 import { BRANCH_REQUESTS_KEY, isWaiting, type BranchRequest } from '../lib/branch-requests';
 import { space } from '../lib/design/tokens';
-import { useEntitlement, type StoreAccess } from '../lib/entitlement';
+import { useFreshEntitlement, type StoreAccess } from '../lib/entitlement';
 import { formatDate } from '../lib/format';
 import { displayName } from '../lib/display-name';
 import { useTranslation, type TranslationKey } from '../lib/i18n';
@@ -34,7 +34,7 @@ import { splitCoverage } from '../lib/store-coverage';
 export default function PlansScreen() {
   const { t, language } = useTranslation();
   const runsBusiness = usePermission('settings.manage');
-  const entitlement = useEntitlement();
+  const entitlement = useFreshEntitlement();
   const requests = useQuery({ queryKey: BRANCH_REQUESTS_KEY, queryFn: () => api.get<BranchRequest[]>('/branches/requests'), enabled: runsBusiness });
   const queryClient = useQueryClient();
   const kit = useMemo<Kit | null>(() => (APPLE_IAP_AVAILABLE ? storeKit() : null), []);

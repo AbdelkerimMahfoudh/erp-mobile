@@ -8,7 +8,7 @@ import { space } from '../lib/design/tokens';
 import { formatDate, formatDateTime } from '../lib/format';
 import { useTranslation } from '../lib/i18n';
 import { usePermission } from '../lib/permissions';
-import { isStale, useEntitlement, type Entitlement } from '../lib/entitlement';
+import { isStale, useFreshEntitlement, type Entitlement } from '../lib/entitlement';
 
 /**
  * Where the business's access stands (docs/21, 2026-10-05).
@@ -27,7 +27,7 @@ import { isStale, useEntitlement, type Entitlement } from '../lib/entitlement';
  */
 export default function AccessScreen() {
   const { t } = useTranslation();
-  const query = useEntitlement();
+  const query = useFreshEntitlement();
   const mayManageStaff = usePermission('user.manage');
   const runsBusiness = usePermission('settings.manage');
   const router = useRouter();

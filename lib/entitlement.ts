@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { businessAccess, type BusinessAccess } from './access';
 import { branchActivity, companySells, scheduledActivity, type Activity } from './activity';
@@ -175,6 +177,22 @@ export function useEntitlement(enabled = true) {
     // long enough that it is not asked on every screen change.
     staleTime: 5 * 60_000,
   });
+}
+
+/**
+ * The entitlement for a screen whose whole point is the current access (Store access, Plans): read again every time
+ * the screen comes into view, whatever the cache's age. A payment confirmed on the portal a moment ago must show here
+ * on the next visit, not five minutes later (2026-12-11).
+ */
+export function useFreshEntitlement() {
+  const query = useEntitlement();
+  const { refetch } = query;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
+  return query;
 }
 
 /**
