@@ -3,7 +3,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react-native';
-import { Button, Card, Chip, EmptyState, InlineNotice, PermissionNotice, Screen, SkeletonList, Text } from '../components/ui';
+import { Button, Card, Chip, EmptyState, InlineNotice, PermissionNotice, Screen, SegmentedControl, SkeletonList, Text } from '../components/ui';
 import { api } from '../lib/api-client';
 import { APPLE_IAP_AVAILABLE, restore, startPurchase, storeKit, type Kit, type KitProduct } from '../lib/apple-iap/storekit';
 import { OFFER_MONTHS, storeProductId, seatProductId, allProductIds, type OfferMonths, type StoreActivity } from '../lib/apple-iap/products';
@@ -18,7 +18,7 @@ import { useTranslation, type TranslationKey } from '../lib/i18n';
 import { usePermission } from '../lib/permissions';
 import { qk } from '../lib/query-keys';
 import { toast } from '../lib/toast';
-import { planLine, type PlanTarget } from '../lib/apple-iap/plan-lines';
+import { endAfter, planLine, type PlanTarget } from '../lib/apple-iap/plan-lines';
 import { splitCoverage } from '../lib/store-coverage';
 
 /**
@@ -140,21 +140,7 @@ export default function PlansScreen() {
   };
 
   const offers = (target: PlanTarget, activity: StoreActivity) => (
-    <View style={styles.offers}>
-      {OFFER_MONTHS.map((m) => {
-        const p = prices[storeProductId(activity, m)];
-        return (
-          <Button
-            key={m}
-            variant="secondary"
-            title={t(`plans.add.${m}` as TranslationKey, { price: p?.displayPrice ?? '…' })}
-            disabled={!p || busy !== null}
-            loading={busy === storeProductId(activity, m) + target.id}
-            onPress={() => buy(target, activity, m)}
-          />
-        );
-      })}
-    </View>
+    <Offer target={target} activity={activity} prices={prices} busy={busy} onBuy={buy} />
   );
 
   return (
@@ -210,6 +196,44 @@ function runningEnd(s: StoreAccess): string | null {
   const now = Date.now();
   const ends = [s.paidUntil, s.trialEndsAt, s.complimentaryUntil, s.sandboxUntil].filter((d): d is string => !!d && Date.parse(d) > now);
   return ends.sort().at(-1) ?? null;
+}
+
+/**
+ * One store's offer (owner's choice C, 2026-12-11): pick 1, 3 or 12 months, see Apple's price and the date the store
+ * would then run to, and buy with one button. Starts on 1 month, the smallest commitment.
+ */
+function Offer({ target, activity, prices, busy, onBuy }: {
+  target: PlanTarget;
+  activity: StoreActivity;
+  prices: Record<string, KitProduct>;
+  busy: string | null;
+  onBuy: (target: PlanTarget, activity: StoreActivity, months: OfferMonths) => void;
+}) {
+  const { t } = useTranslation();
+  const [months, setMonths] = useState<OfferMonths>(1);
+  const productId = storeProductId(activity, months);
+  const p = prices[productId];
+  return (
+    <View style={styles.offer}>
+      <SegmentedControl
+        size="sm"
+        value={String(months)}
+        onChange={(v) => setMonths(Number(v) as OfferMonths)}
+        options={OFFER_MONTHS.map((m) => ({ value: String(m), label: t(`plans.offer.months.${m}` as TranslationKey) }))}
+        disabled={busy !== null}
+      />
+      <Text variant="display" style={styles.center}>{p?.displayPrice ?? '…'}</Text>
+      <Text variant="caption" tone="secondary" style={styles.center}>
+        {t('plans.offer.endAfter', { date: formatDate(endAfter(target, months).toISOString()) })}
+      </Text>
+      <Button
+        title={t(`plans.offer.buy.${months}` as TranslationKey)}
+        disabled={!p || busy !== null}
+        loading={busy === productId + target.id}
+        onPress={() => onBuy(target, activity, months)}
+      />
+    </View>
+  );
 }
 
 /** Extra seats for one store (D3): each duration with its dates, or why the store must be renewed first. */
@@ -306,4 +330,6 @@ const styles = StyleSheet.create({
   card: { gap: space.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   offers: { gap: space.xs },
+  offer: { gap: space.sm, marginTop: space.xs },
+  center: { textAlign: 'center' },
 });

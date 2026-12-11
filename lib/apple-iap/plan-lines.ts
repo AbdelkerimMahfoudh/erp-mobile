@@ -20,3 +20,11 @@ export function planLine(target: PlanTarget, months: OfferMonths): { key: Transl
   if (target.until) return { key: 'plans.confirm.after', params: { months, date: formatDate(target.until) } };
   return { key: 'plans.confirm.now', params: { months } };
 }
+
+/** The date the store would run to after buying these months, by the same rule: from its current end, else from now. */
+export function endAfter(target: PlanTarget, months: OfferMonths, now: Date = new Date()): Date {
+  const from = target.until && Date.parse(target.until) > now.getTime() ? new Date(target.until) : new Date(now);
+  const end = new Date(from);
+  end.setMonth(end.getMonth() + months);
+  return end;
+}
