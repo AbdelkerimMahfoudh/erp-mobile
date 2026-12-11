@@ -17,11 +17,27 @@
         "EXPO_PUBLIC_SCAN_GEOMETRY_OVERLAY": "1"
       }
     },
+    "staging": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_ORIGIN": "https://staging-api.tsxmr.com",
+        "EXPO_PUBLIC_LEGAL_ORIGIN": "https://dukan.tsxmr.com",
+        "EXPO_PUBLIC_APP_ENV": "staging"
+      }
+    },
     "production": {
       "autoIncrement": true
     }
   },
   "submit": {
+    "staging": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_ORIGIN": "https://staging-api.tsxmr.com",
+        "EXPO_PUBLIC_LEGAL_ORIGIN": "https://dukan.tsxmr.com",
+        "EXPO_PUBLIC_APP_ENV": "staging"
+      }
+    },
     "production": {
       "ios": { "ascAppId": "6828500958" }
     }
