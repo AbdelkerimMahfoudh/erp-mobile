@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { AuthLanguageSwitch, Button, InlineNotice, TextField } from '../../components/ui';
+import { AuthLanguageSwitch, Button, InlineNotice } from '../../components/ui';
+import { CodeBoxes } from '../../components/auth/CodeBoxes';
+import { CircleCheck } from 'lucide-react-native';
 import { Text } from '../../components/ui/Text';
 import { useAuth } from '../../hooks/useAuth';
 import { api, ApiError } from '../../lib/api-client';
@@ -55,6 +57,7 @@ export default function VerifyScreen() {
   /** The code whose answer was lost: the account may already exist, made with it. */
   const [lostCode, setLostCode] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [waitSeconds, setWaitSeconds] = useState(RESEND_SECONDS);
 
   const inFlight = useRef(false);
@@ -106,8 +109,9 @@ export default function VerifyScreen() {
     return e instanceof TypeError ? toFriendlyError(e).body : t(otherwise);
   }
 
-  async function confirm() {
-    if (inFlight.current || !code.trim()) return;
+  async function confirm(typed?: string) {
+    const entered = (typed ?? code).trim();
+    if (inFlight.current || !entered) return;
     const continuation = await readContinuation();
     if (!continuation) {
       setFailure(t('register.failed'));
@@ -117,7 +121,7 @@ export default function VerifyScreen() {
     inFlight.current = true;
     setSubmitting(true);
     setFailure(null);
-    const sent = code.trim();
+    const sent = entered;
     let session: AuthTokens | null = null;
     try {
       session = sessionIn(
@@ -135,6 +139,9 @@ export default function VerifyScreen() {
 
       // The session is real from here on. Everything after this point may fail
       // WITHOUT taking the account down with it.
+      // Said before anything else moves: the code was right.
+      setVerified(true);
+      await new Promise((r) => setTimeout(r, 700));
       await adoptSession(session);
       await forgetContinuation();
 
@@ -168,18 +175,37 @@ export default function VerifyScreen() {
             {t('register.verify.sent', { destination: destination ?? '' })}
           </Text>
 
-          <TextField
+          {/* Six boxes; the sixth digit sends the code (docs/132). */}
+          <CodeBoxes
             label={t('register.verify.code')}
+            pasteLabel={t('register.verify.paste')}
             value={code}
-            onChangeText={(v) => {
+            onChange={(v) => {
               setCode(v);
               setFailure(null);
             }}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            maxLength={12}
-            error={failure ?? undefined}
+            onComplete={(v) => void confirm(v)}
+            error={!!failure}
+            busy={submitting || verified}
+            success={verified}
+            testID="verify-code"
           />
+          {verified ? (
+            <View style={styles.status}>
+              <CircleCheck size={18} color={colors.intent.success.fg} />
+              <Text variant="bodyStrong" style={{ color: colors.intent.success.fg }}>
+                {t('register.verify.done')}
+              </Text>
+            </View>
+          ) : submitting ? (
+            <Text variant="caption" tone="secondary" style={styles.center}>
+              {t('register.verify.checking')}
+            </Text>
+          ) : failure ? (
+            <Text variant="caption" style={[styles.center, { color: colors.intent.danger.fg }]}>
+              {failure}
+            </Text>
+          ) : null}
 
           {notice ? (
             <Text variant="caption" tone="secondary">
@@ -253,4 +279,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { padding: space.lg, gap: space.lg },
   group: { gap: space.md },
+  center: { textAlign: 'center' },
+  status: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
 });
