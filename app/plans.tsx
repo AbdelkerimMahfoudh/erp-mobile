@@ -252,7 +252,7 @@ function SeatSection({ storeId, storeName, prices, busy, onBuy, onRefund }: {
         />
       ))}
       {lines.length === 0 ? null : needsRenewalFirst(lines) ? (
-        <InlineNotice tone="warning">{paidUntil ? t('plans.seats.renewFirst.until', { date: formatDate(paidUntil) }) : t('plans.seats.renewFirst.none')}</InlineNotice>
+        <InlineNotice tone="info">{paidUntil ? t('plans.seats.renewFirst.until', { date: formatDate(paidUntil) }) : t('plans.seats.renewFirst.none')}</InlineNotice>
       ) : (
         lines.map((l) => {
           const p = prices[seatProductId(l.months)];
