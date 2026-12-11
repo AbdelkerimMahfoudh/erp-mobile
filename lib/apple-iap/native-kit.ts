@@ -10,7 +10,9 @@ export function storeKit(): Kit {
       await iap.initConnection();
     },
     products: async (skus) => {
-      const found = (await iap.fetchProducts({ skus, type: 'in-app' })) ?? [];
+      // `all`, not `in-app`: OpenIAP files a non-renewing subscription (every Dukan product) under subscriptions, so an
+      // `in-app` query returned none of them and every price stayed blank (docs/132).
+      const found = (await iap.fetchProducts({ skus, type: 'all' })) ?? [];
       return found.map((p) => ({ id: p.id, displayPrice: p.displayPrice, displayName: p.displayName ?? p.title }));
     },
     buy: async (sku, appAccountToken) => {
