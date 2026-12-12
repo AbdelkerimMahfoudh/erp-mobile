@@ -76,6 +76,10 @@ function trialEndOf(entitlement: Entitlement): TrialEnd | null {
   const trial = entitlement.trial;
   if (!trial?.endsAt) return null;
   if (entitlement.state !== 'trial_active' && entitlement.state !== 'trial_expired') return null;
+  // Paid time already queued after the trial (2026-12-11): the business runs to its paid end, not to the trial's. Saying
+  // the trial's date beside the server's day count (which runs to the paid end) read "18 Dec 2026 · 371 days left".
+  // Both are the server's own toISOString() (see `later`): text order is time order, no clock read here.
+  if (entitlement.periodEnd && entitlement.periodEnd > trial.endsAt) return null;
   return { at: trial.endsAt, timeZone: trial.timeZone };
 }
 

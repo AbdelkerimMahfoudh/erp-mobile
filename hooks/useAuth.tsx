@@ -23,8 +23,8 @@ import {
   saveCredential,
 } from '../lib/device';
 
-import type { AccountChoice, AuthResponse, AuthUser, LoginResult } from '../types/api';
-import { isAccountChoice } from '../types/api';
+import type { AccountChoice, AuthResponse, AuthUser, LoginResult, VerifyContact } from '../types/api';
+import { isAccountChoice, isVerifyContact } from '../types/api';
 import { credentialNamespace } from '../lib/identifier';
 import { entryRoute } from '../lib/navigation/entry';
 import { unregisterThisPhone } from '../lib/push';
@@ -50,7 +50,7 @@ interface AuthContextValue {
    * belong to a person at more than one shop, it resolves to the choice
    * instead, and the caller finishes with {@link chooseAccount}.
    */
-  signIn: (identifier: string, password: string) => Promise<AccountChoice | null>;
+  signIn: (identifier: string, password: string) => Promise<AccountChoice | VerifyContact | null>;
   /** Finish a sign-in that needed a shop picked. The password is not asked again. */
   chooseAccount: (choice: AccountChoice, accountRef: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -162,6 +162,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       pendingNamespace.current = namespace;
       return res;
     }
+
+    // An unfinished registration (docs/132): nobody is signed in; the caller takes them to the code screen.
+    if (isVerifyContact(res)) return res;
 
     await establish(res, namespace);
     return null;

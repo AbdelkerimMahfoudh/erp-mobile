@@ -248,6 +248,8 @@ export default function DeleteAccountScreen() {
 
   const me = account.data;
   const business = me.deletionKind === 'company_closure';
+  // Where the code goes, as the server decides it (0144): the verified WhatsApp number; with none, the verified email.
+  const codeTo = me.whatsappVerified ? me.phone : me.email && me.emailVerifiedAt ? me.email : null;
 
   if (step === 'done') {
     return (
@@ -338,9 +340,9 @@ export default function DeleteAccountScreen() {
 
       {notice ? <InlineNotice tone="neutral">{notice}</InlineNotice> : null}
 
-      {me.whatsappVerified ? (
+      {codeTo ? (
         <>
-          <Text tone="secondary">{t('account.delete.to', { destination: me.phone ?? '' })}</Text>
+          <Text tone="secondary">{t('account.delete.to', { destination: codeTo })}</Text>
           <TextField
             label={t('account.delete.password')}
             value={password}
