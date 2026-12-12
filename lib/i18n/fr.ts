@@ -5041,6 +5041,7 @@ export const fr: Catalogue = {
   'plans.activity.both': 'Électronique et agent monétaire',
   'plans.end.locked': 'Cette boutique n’a pas encore d’accès.',
   'plans.end.until': 'Active jusqu’au {date}.',
+  'plans.end.sandbox': 'Les achats de test gardent cette boutique ouverte jusqu’au {date}. Le temps payé n’est pas modifié.',
   'plans.end.split': 'L’accès payé est coupé par un remboursement Apple :',
   'plans.end.paidRange': 'Payé : {start} – {end}',
   'plans.end.uncoveredRange': 'Non payé : {start} – {end} (lecture seule)',

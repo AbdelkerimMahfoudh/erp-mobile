@@ -4877,6 +4877,7 @@ export const en = {
   'plans.activity.both': 'Electronics and money agent',
   'plans.end.locked': 'This store has no access yet.',
   'plans.end.until': 'Active until {date}.',
+  'plans.end.sandbox': 'Test purchases keep this store open until {date}. Paid time is not changed.',
   'plans.end.split': 'Paid access is split by an Apple refund:',
   'plans.end.paidRange': 'Paid: {start} – {end}',
   'plans.end.uncoveredRange': 'Not paid: {start} – {end} (read-only)',

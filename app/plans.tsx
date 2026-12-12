@@ -321,8 +321,20 @@ function StoreEnd({ store }: { store: StoreAccess }) {
     );
   }
   const end = runningEnd(store);
-  if (end) return <Text variant="body">{t('plans.end.until', { date: formatDate(end) })}</Text>;
-  return <Text variant="body">{t('plans.end.ended')}</Text>;
+  const test = sandboxEnd(store);
+  return (
+    <View>
+      <Text variant="body">{end ? t('plans.end.until', { date: formatDate(end) }) : t('plans.end.ended')}</Text>
+      {/* 2026-12-11: a test purchase (TestFlight, App Review) is shown on its own, so its effect is always visible — even
+          when paid time already runs past it and the date above does not move. */}
+      {test ? <Text variant="caption" tone="secondary">{t('plans.end.sandbox', { date: formatDate(test) })}</Text> : null}
+    </View>
+  );
+}
+
+/** The end of a store's running test-purchase access (0140), from the server; null when none runs. */
+export function sandboxEnd(s: Pick<StoreAccess, 'sandboxUntil'>, now = Date.now()): string | null {
+  return s.sandboxUntil && Date.parse(s.sandboxUntil) > now ? s.sandboxUntil : null;
 }
 
 const styles = StyleSheet.create({

@@ -4812,6 +4812,7 @@ export const ar: Catalogue = {
   'plans.activity.both': 'إلكترونيات ووكيل تحويل أموال',
   'plans.end.locked': 'لا يملك هذا المتجر وصولًا بعد.',
   'plans.end.until': 'نشط حتى {date}.',
+  'plans.end.sandbox': 'تُبقي المشتريات الاختبارية هذا المتجر مفتوحًا حتى {date}. لا يتغير الوقت المدفوع.',
   'plans.end.split': 'الوصول المدفوع مقسوم بسبب استرداد من Apple:',
   'plans.end.paidRange': 'مدفوع: {start} – {end}',
   'plans.end.uncoveredRange': 'غير مدفوع: {start} – {end} (قراءة فقط)',
