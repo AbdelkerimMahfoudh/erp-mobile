@@ -284,10 +284,10 @@ function trialSentences() {
 const TRIAL_SENTENCES = trialSentences();
 
 /**
- * The authorized Plans screen's own sentences (docs/123, owner D1 2026-12-08; D3 2026-12-09): the iOS screen that sells
- * store time and additional seats through Apple's In-App Purchase. `lib/access-boundary.test.ts` already lets its
+ * The authorized Plans screen's own sentences (docs/123, owner D1 2026-12-08): the iOS screen that sells store time
+ * through Apple's In-App Purchase. It sells no extra seat (guideline 5.6, 2026-12-21). `lib/access-boundary.test.ts` already lets its
  * `plans.*` keys say so in the source; the bundle reads every string at once, so without this the same sentences
- * ("additional seat", "مقعد إضافي") are found here. Only the "price of the app's own access" check skips them, and
+ * are found here. Only the "price of the app's own access" check skips them, and
  * only a sentence that carries no amount: a written price (digits with MRU, أوقية, ouguiya) is never exempt — Apple's
  * localized price arrives at run time from StoreKit. Any other place saying the same words is still found.
  */
