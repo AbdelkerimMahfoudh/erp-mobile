@@ -9,6 +9,7 @@ import { useAskingKey } from '../lib/asking-key';
 import { BRANCH_LOCATION_MAX, BRANCH_NAME_MAX, BRANCH_REQUESTS_KEY, cleanBranchInput, type BranchRequest } from '../lib/branch-requests';
 import { space } from '../lib/design/tokens';
 import { useTranslation, type TranslationKey } from '../lib/i18n';
+import { APPLE_IAP_AVAILABLE } from '../lib/apple-iap/storekit';
 import { toast } from '../lib/toast';
 
 /** The store list this screen was opened from, and returns to. */
@@ -103,7 +104,8 @@ export default function BranchNew() {
         />
       </View>
       <InlineNotice tone="info" title={t('branchRequest.before.title')}>
-        {t('branchRequest.before.body')}
+        {/* iOS sells the store in the app (docs/123); elsewhere the instructions go to WhatsApp. */}
+        {t(APPLE_IAP_AVAILABLE ? 'branchRequest.before.bodyApple' : 'branchRequest.before.body')}
       </InlineNotice>
     </Screen>
   );

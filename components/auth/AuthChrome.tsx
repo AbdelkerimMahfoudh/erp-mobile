@@ -126,12 +126,18 @@ export function AuthPage({ children, footer, scrollRef }: AuthPageProps) {
   const styles = useStyles();
   return (
     <SafeAreaView style={styles.fill} edges={['bottom', 'left', 'right']}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/*
+        iOS: the scroll view insets itself by the keyboard's real height, so the whole page — the language chooser at the
+        bottom included — scrolls into view above the keyboard. The padding KeyboardAvoidingView used before measured from
+        the window, not from below the page header, and left the end of the page under the keyboard, unreachable.
+      */}
+      <KeyboardAvoidingView style={styles.fill} behavior={undefined} enabled={Platform.OS !== 'ios'}>
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={KEYBOARD_DISMISS}
+          automaticallyAdjustKeyboardInsets
         >
           <View style={styles.main}>{children}</View>
           {footer ? <View style={styles.footer}>{footer}</View> : null}

@@ -116,6 +116,7 @@ it('the draft has no field for a Store ID, a personal ID or any internal id', ()
     'password',
     'passwordConfirm',
     'phone',
+    'verifyBy',
     'whatsappConsent',
   ]);
 });
@@ -290,6 +291,37 @@ it('Arabic letters in a Latin field are said beside it; a brand name with digits
   const swapped = validateRegistration({ ...base, phone: '+22236000001', branchName: 'نور' });
   assert.equal(swapped.branchName, 'names.hint.latinHasArabic');
   assert.deepEqual(validateRegistration({ ...base, phone: '+22236000001', branchName: 'PS5 Center', branchNameAr: 'مركز PS5' }), {});
+});
+
+// ── 0141: verifying by email instead of WhatsApp ─────────────────────────────
+const byEmail: RegistrationDraft = { ...base, whatsappConsent: false, verifyBy: 'email', email: 'aicha@example.invalid' };
+
+it('by email: the email alone is accepted — no number, no WhatsApp consent', () => {
+  assert.deepEqual(validateRegistration(byEmail), {});
+});
+
+it('by email: the email is required and must be well formed', () => {
+  assert.equal(validateRegistration({ ...byEmail, email: ' ' }).email, 'register.problem.emailRequired');
+  assert.equal(validateRegistration({ ...byEmail, email: 'nope' }).email, 'register.problem.email');
+});
+
+it('by email: the body says so, and carries no phone and no consent even if one was typed and ticked', () => {
+  const body = registrationPayload({ ...byEmail, phone: '+22212345678', whatsappConsent: true }, 'k', 'en', { whatsappConsentVersion: 'v1' });
+  assert.equal(body.verifyBy, 'email');
+  assert.equal(body.email, 'aicha@example.invalid');
+  assert.equal(body.phone, undefined);
+  assert.equal(body.whatsappConsentVersion, undefined);
+});
+
+it('by WhatsApp: the body is the one released builds send — no verifyBy field', () => {
+  const body = registrationPayload(withPhone, 'k', 'en', { whatsappConsentVersion: 'v1' });
+  assert.equal(body.verifyBy, undefined);
+  assert.equal(body.phone, '+22212345678');
+  assert.equal(body.whatsappConsentVersion, 'v1');
+});
+
+it('switching the channel is a different registration (a new attempt key)', () => {
+  assert.equal(sameRegistration(byEmail, { ...byEmail, verifyBy: 'whatsapp' }), false);
 });
 
 console.log('\n' + passed + ' passed');

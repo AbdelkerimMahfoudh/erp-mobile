@@ -1,4 +1,4 @@
-// The in-app registration as Android has it (iOS signs in only: lib/app-signup.ts, App Store 3.1.1).
+// Registration is on in every build since docs/123 (Apple In-App Purchase); mocked here so the off-switch stays tested.
 const mockSignup = { enabled: true };
 jest.mock('../lib/app-signup', () => ({
   get APP_SIGNUP_ENABLED() {
@@ -320,6 +320,50 @@ describe('the form', () => {
     expect(await screen.findByText(t('register.problem.phoneRequired'))).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
     expect(routerReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe('verify by email instead of WhatsApp (0141)', () => {
+  it('asks for the email only — no number, no consent box — and sends verifyBy: email with no phone', async () => {
+    (api.post as jest.Mock).mockResolvedValue({
+      status: 'pending_activation', created: true, publicStoreId: 'S-NEW',
+      verification: { destination: 'ai•••@example.invalid', channel: 'email' },
+      continuation: { token: CONTINUATION, expiresAt: '2026-12-08T09:15:00.000Z', expiresInSeconds: 900 },
+      next: 'verify_contact',
+    });
+    await renderWith(<RegisterScreen />);
+    await toLastStep();
+    await fireEvent.press(screen.getByText(t('register.verifyBy.email')));
+    expect(screen.queryByTestId('whatsapp-consent-check')).toBeNull();
+    expect(screen.getByText(t('register.contact.hintEmail'))).toBeTruthy();
+    const [email, password, again] = textInputs();
+    await fireEvent.changeText(email, 'aicha@example.invalid');
+    await fireEvent.changeText(password, 'correct horse');
+    await fireEvent.changeText(again, 'correct horse');
+    await act(async () => {
+      await fireEvent.press(screen.getByText(t('register.submit')));
+    });
+
+    expect(api.post).toHaveBeenCalledTimes(1);
+    const [, body] = (api.post as jest.Mock).mock.calls[0];
+    expect(body).toEqual(expect.objectContaining({ verifyBy: 'email', email: 'aicha@example.invalid' }));
+    expect(body).not.toHaveProperty('phone');
+    expect(body).not.toHaveProperty('whatsappConsentVersion');
+    expect(routerReplace).toHaveBeenCalledWith({ pathname: '/(auth)/verify', params: { destination: 'ai•••@example.invalid' } });
+  });
+
+  it('by email, a missing address is said beside it and nothing is sent', async () => {
+    await renderWith(<RegisterScreen />);
+    await toLastStep();
+    await fireEvent.press(screen.getByText(t('register.verifyBy.email')));
+    const [, password, again] = textInputs();
+    await fireEvent.changeText(password, 'correct horse');
+    await fireEvent.changeText(again, 'correct horse');
+    await act(async () => {
+      await fireEvent.press(screen.getByText(t('register.submit')));
+    });
+    expect(await screen.findByText(t('register.problem.emailRequired'))).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
   });
 });
 

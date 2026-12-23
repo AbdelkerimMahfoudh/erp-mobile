@@ -15,8 +15,9 @@ import { useTranslation } from '../../lib/i18n';
 import { identifierKind, looksSubmittable } from '../../lib/identifier';
 import { composePhone, DEFAULT_COUNTRY, typedInternational } from '../../lib/phone-input';
 import { CountryCodeChooser } from '../../components/PhoneField';
-import { forgetContinuation } from '../../lib/registration-session';
+import { forgetContinuation, rememberContinuation } from '../../lib/registration-session';
 import type { AccountChoice } from '../../types/api';
+import { isVerifyContact } from '../../types/api';
 import { classifyLoginFailure, type LoginFailureKind } from '../../lib/sign-in-decision';
 import { makeStyles, useColors } from '../../lib/design/theme';
 import { pressedOpacity, radius, space, touch } from '../../lib/design/tokens';
@@ -76,8 +77,15 @@ export default function Login() {
     setLoading(true);
     try {
       // Normalised only now, for the request: what the person typed stays as they typed it.
-      const ambiguous = await signIn(phoneLike ? composePhone(country, identifier) : identifier.trim(), password);
-      if (ambiguous) setChoice(ambiguous);
+const answer = await signIn(phoneLike ? composePhone(country, identifier) : identifier.trim(), password);
+      if (answer && isVerifyContact(answer)) {
+        // A registration left before its code (docs/132): finish it on the code screen, as sign-up would have.
+        await rememberContinuation(answer.continuation.token);
+        setPassword('');
+        router.push({ pathname: '/(auth)/verify', params: { destination: answer.verification.destination } } as never);
+        return;
+      }
+      if (answer) setChoice(answer);
     } catch (e) {
       // A fail-closed device error is NEVER auto-recovered here (Stage 3.2): it
       // maps to a blocking verification state, not a silent retry, and the

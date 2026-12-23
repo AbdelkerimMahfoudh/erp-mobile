@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { businessAccess, type BusinessAccess } from './access';
 import { branchActivity, companySells, scheduledActivity, type Activity } from './activity';
@@ -121,6 +123,12 @@ export interface StoreAccess {
   paidUntil: string | null;
   complimentaryUntil: string | null;
   graceEndsAt: string | null;
+  /** 0140: access from an Apple Sandbox purchase (App Review); never paid time. Absent from older servers. */
+  sandboxUntil?: string | null;
+  /** 0139: what the store does — the App Store product that renews it. Absent from older servers. */
+  activity?: 'electronics' | 'money_agent' | 'both';
+  /** 0143 (D5): paid ranges from now, split around Apple refund gaps. Absent from older servers. */
+  paidCoverage?: Array<{ startsAt: string; endsAt: string }>;
 }
 
 export interface Entitlement {
@@ -169,6 +177,22 @@ export function useEntitlement(enabled = true) {
     // long enough that it is not asked on every screen change.
     staleTime: 5 * 60_000,
   });
+}
+
+/**
+ * The entitlement for a screen whose whole point is the current access (Store access, Plans): read again every time
+ * the screen comes into view, whatever the cache's age. A payment confirmed on the portal a moment ago must show here
+ * on the next visit, not five minutes later (2026-12-11).
+ */
+export function useFreshEntitlement() {
+  const query = useEntitlement();
+  const { refetch } = query;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
+  return query;
 }
 
 /**

@@ -1,4 +1,4 @@
-// The in-app registration as Android has it (iOS signs in only: lib/app-signup.ts, App Store 3.1.1).
+// Registration is on in every build since docs/123 (Apple In-App Purchase); mocked here so the off-switch stays tested.
 jest.mock('../lib/app-signup', () => ({ APP_SIGNUP_ENABLED: true }));
 /// <reference types="jest" />
 /**

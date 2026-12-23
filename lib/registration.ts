@@ -45,6 +45,11 @@ export interface RegistrationDraft {
    * because a number was typed. The server refuses a registration without it.
    */
   whatsappConsent: boolean;
+  /**
+   * How the Owner proves the contact (0141): by WhatsApp (the default) or by email. Verifying by email needs the email
+   * address and takes no WhatsApp number — the Owner adds and verifies one later from the account.
+   */
+  verifyBy: 'whatsapp' | 'email';
 }
 
 export const emptyRegistration: RegistrationDraft = {
@@ -58,6 +63,7 @@ export const emptyRegistration: RegistrationDraft = {
   password: '',
   passwordConfirm: '',
   whatsappConsent: false,
+  verifyBy: 'whatsapp',
 };
 
 /** Which field a problem belongs to, so it can be shown beside its input. */
@@ -113,11 +119,18 @@ export function validateRegistration(draft: RegistrationDraft): RegistrationProb
   // in with. The server refuses a registration without it too; catching it
   // here saves a round trip, it does not replace the rule. An email address is
   // optional, and checked only when given.
-  if (!phone) problems.phone = 'register.problem.phoneRequired';
-  else if (!PHONE.test(phone)) problems.phone = 'register.problem.phone';
-  if (email && !EMAIL.test(email)) problems.email = 'register.problem.email';
-  // The consent beside it (D213): the server refuses without it; asked here so nothing is sent for nothing.
-  if (!draft.whatsappConsent) problems.whatsappConsent = 'register.problem.whatsappConsent';
+  //
+  // 0141: verifying by email is the other normal option — then the email is required and no number is taken.
+  if (draft.verifyBy === 'email') {
+    if (!email) problems.email = 'register.problem.emailRequired';
+    else if (!EMAIL.test(email)) problems.email = 'register.problem.email';
+  } else {
+    if (!phone) problems.phone = 'register.problem.phoneRequired';
+    else if (!PHONE.test(phone)) problems.phone = 'register.problem.phone';
+    if (email && !EMAIL.test(email)) problems.email = 'register.problem.email';
+    // The consent beside it (D213): the server refuses without it; asked here so nothing is sent for nothing.
+    if (!draft.whatsappConsent) problems.whatsappConsent = 'register.problem.whatsappConsent';
+  }
 
   if (draft.password.length < MIN_PASSWORD) problems.password = 'register.problem.password';
   // Checked even when the password is too short: somebody fixing one error
@@ -150,12 +163,14 @@ export function registrationPayload(
     branchName: draft.branchName.trim(),
     ownerNameAr: draft.ownerNameAr.trim(),
     branchNameAr: draft.branchNameAr.trim(),
-    phone: draft.phone.trim(),
     password: draft.password,
     language,
   };
   if (draft.city.trim()) body.city = draft.city.trim();
   if (draft.email.trim()) body.email = draft.email.trim();
+  // 0141: by email, no number and no WhatsApp consent are sent; by WhatsApp, the body every released build sends.
+  if (draft.verifyBy === 'email') return { ...body, verifyBy: 'email', ...(acquisition ?? {}) };
+  body.phone = draft.phone.trim();
   return { ...(draft.whatsappConsent ? { ...body, ...consent } : body), ...(acquisition ?? {}) };
 }
 
@@ -176,7 +191,7 @@ export function sameRegistration(a: RegistrationDraft, b: RegistrationDraft): bo
   const x = registrationPayload(a, '', 'en');
   const y = registrationPayload(b, '', 'en');
   const fields = new Set([...Object.keys(x), ...Object.keys(y)]);
-  return a.whatsappConsent === b.whatsappConsent && [...fields].every((field) => x[field] === y[field]);
+  return a.whatsappConsent === b.whatsappConsent && a.verifyBy === b.verifyBy && [...fields].every((field) => x[field] === y[field]);
 }
 
 /**

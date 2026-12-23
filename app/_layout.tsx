@@ -19,6 +19,8 @@ import { API_ORIGIN_REFUSAL } from '../constants/config';
 import { headerBackFor } from '../components/navigation/HeaderBack';
 import { BACK_PARENTS, routeOfName } from '../lib/navigation/back';
 import { refuseBrowser } from '../lib/navigation/no-browser';
+import { ApplePurchaseObserver } from '../components/billing/ApplePurchaseObserver';
+import { AccessForegroundRefresh } from '../components/billing/AccessForegroundRefresh';
 import { useI18n, useTranslation } from '../lib/i18n';
 import { ThemeProvider, useColors, useTheme } from '../lib/design/theme';
 
@@ -150,6 +152,9 @@ function AppShell() {
           <TestBusinessBanner />
           {/* The person appointed Acting Owner, while it is in force (D225). */}
           <ActingOwnerBanner />
+          {/* iOS: Apple purchases StoreKit still holds are delivered and finished once the server has them (docs/123). */}
+          <ApplePurchaseObserver />
+          <AccessForegroundRefresh />
           {/* The Owner's 3/2/1-day reminder before access ends (owner, 2026-11-05): the server's count, no link. */}
           <RenewalReminderBanner />
           {/*

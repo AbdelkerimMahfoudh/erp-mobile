@@ -84,7 +84,9 @@ it('the form explains first, refuses an empty name, and two taps send one reques
   let resolve: (v: unknown) => void = () => undefined;
   post.mockImplementation(() => new Promise((r) => (resolve = r)));
   await mount(<BranchNew />);
-  expect(JSON.stringify(screen.toJSON())).toContain(t('branchRequest.before.body'));
+  // iOS (docs/123): the store is bought in Plans and access; nothing points to WhatsApp for paying.
+  expect(JSON.stringify(screen.toJSON())).toContain(t('branchRequest.before.bodyApple'));
+  expect(JSON.stringify(screen.toJSON())).not.toContain('WhatsApp');
   await fireEvent.press(screen.getByText(t('branchRequest.submit')));
   expect(await screen.findByText(t('branchRequest.error.nameRequired'))).toBeTruthy();
   expect(post).not.toHaveBeenCalled();

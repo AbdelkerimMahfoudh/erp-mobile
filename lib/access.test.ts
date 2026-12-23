@@ -109,13 +109,18 @@ describe('the free trial’s three states (0095), from the server’s flags like
     assert.equal(accessNotice(a), 'none', 'an open shop is told nothing on the tabs');
   });
 
-  it('paid or granted access approved during the trial starts when it ends: the trial is still open, dated by its end, and nothing is said on the tabs', () => {
+  it('paid or granted access approved during the trial: the business is dated by that later end, as Plans and the day count are (2026-12-11), and nothing is said on the tabs', () => {
     for (const kind of ['paid', 'granted'] as const) {
       const a = businessAccess(entitlement({ state: 'trial_active', status: 'activated', trial: { ...trial('active', ENDS), accessAfterTrial: { kind, startsAt: ENDS } } }));
       assert.equal(a.mode, 'open');
-      assert.deepEqual(a.trialEnd, { at: ENDS, timeZone: 'Asia/Tokyo' });
+      assert.equal(a.trialEnd, null, 'the paid end (periodEnd) runs past the trial, so the trial is not the date');
       assert.equal(accessNotice(a), 'none');
     }
+  });
+
+  it('a running trial with nothing after it is still dated by its own end', () => {
+    const a = businessAccess(entitlement({ state: 'trial_active', status: 'activated', periodEnd: ENDS, trial: trial('active', ENDS) }));
+    assert.deepEqual(a.trialEnd, { at: ENDS, timeZone: 'Asia/Tokyo' });
   });
 
   it('an ended trial is read-only with no grace, and the tabs say when it ended', () => {

@@ -82,8 +82,22 @@ export interface AccountChoice {
   }[];
 }
 
-/** What `/auth/login` may answer: signed in, or "which shop did you mean?". */
-export type LoginResult = AuthResponse | AccountChoice;
+/**
+ * The password matched the Owner of a registration whose contact was never verified (docs/132): no session — the
+ * registration's continuation, so the app opens the code screen and finishes it.
+ */
+export interface VerifyContact {
+  status: 'verify_contact';
+  continuation: { token: string; expiresAt: string; expiresInSeconds: number };
+  verification: { destination: string; channel: 'email' | 'phone' };
+}
+
+/** What `/auth/login` may answer: signed in, "which shop did you mean?", or "finish your registration first". */
+export type LoginResult = AuthResponse | AccountChoice | VerifyContact;
+
+export function isVerifyContact(r: LoginResult): r is VerifyContact {
+  return (r as VerifyContact).status === 'verify_contact';
+}
 
 export function isAccountChoice(r: LoginResult): r is AccountChoice {
   return (r as AccountChoice).status === 'choose_account';

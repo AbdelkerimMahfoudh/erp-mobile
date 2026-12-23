@@ -27,7 +27,7 @@ const root = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const onEas = args.includes('--eas');
 const profile = onEas ? process.env.EAS_BUILD_PROFILE || '' : args[args.indexOf('--profile') + 1] || 'production';
-if (onEas && profile !== 'production' && profile !== 'preview') {
+if (onEas && profile !== 'production' && profile !== 'preview' && profile !== 'staging') {
   console.log(`release configuration not checked for the "${profile}" build profile`);
   process.exit(0);
 }
@@ -43,7 +43,7 @@ const env = { ...(build?.env ?? {}), ...process.env };
 
 // 1. The API origin: https, no port games, no development host.
 const origin = (env.EXPO_PUBLIC_API_ORIGIN ?? '').trim();
-if (profile === 'production' || profile === 'preview') {
+if (profile === 'production' || profile === 'preview' || profile === 'staging') {
   if (!origin) {
     problems.push(
       'EXPO_PUBLIC_API_ORIGIN is not set for this build. Without it a release build has no server: it refuses to start rather than fall back to http://<host>:3010.',
