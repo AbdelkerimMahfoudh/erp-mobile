@@ -11,6 +11,12 @@ test('nine store products: three activities, each for 1, 3 or 12 months', () => 
   assert.equal(storeProductId('both', 12), 'mr.tsxmr.dukanerp.store.both.12m');
 });
 
+test('only store products are known to the app: no seat, nothing kept for later', () => {
+  const src = readFileSync(new URL('./products.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /dukanerp\.seat/);
+  assert.ok(allStoreProductIds().every((id) => id.startsWith('mr.tsxmr.dukanerp.store.')));
+});
+
 test('the same IDs as the server’s catalogue (erp-backend src/billing/apple-products.ts), when it is checked out beside', () => {
   let server: string;
   try {

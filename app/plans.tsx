@@ -6,9 +6,8 @@ import { RotateCcw } from 'lucide-react-native';
 import { Button, Card, Chip, EmptyState, InlineNotice, PermissionNotice, Screen, SegmentedControl, SkeletonList, Text } from '../components/ui';
 import { api } from '../lib/api-client';
 import { APPLE_IAP_AVAILABLE, restore, startPurchase, storeKit, type Kit, type KitProduct } from '../lib/apple-iap/storekit';
-import { OFFER_MONTHS, storeProductId, seatProductId, allProductIds, type OfferMonths, type StoreActivity } from '../lib/apple-iap/products';
-import { seatOffers, type IntentTarget } from '../lib/apple-iap/api';
-import { heldLines, needsRenewalFirst, seatLines, type SeatLine } from '../lib/apple-iap/seat-lines';
+import { OFFER_MONTHS, storeProductId, allStoreProductIds, type OfferMonths, type StoreActivity } from '../lib/apple-iap/products';
+import type { IntentTarget } from '../lib/apple-iap/api';
 import { BRANCH_REQUESTS_KEY, isWaiting, type BranchRequest } from '../lib/branch-requests';
 import { space } from '../lib/design/tokens';
 import { useFreshEntitlement, type StoreAccess } from '../lib/entitlement';
@@ -26,8 +25,8 @@ import { splitCoverage } from '../lib/store-coverage';
  *
  * Every store with its state and the date it runs to — shown BEFORE anything can be bought — then "Add 1, 3 or 12
  * months" for that one store, at Apple's price, through Apple's sheet. A store added in the app and still waiting is
- * bought the same way. An extra seat for a store is offered only for a duration its paid access contains, with the
- * seat's exact start and end shown first (D3); the server refuses anything else. Prices are Apple's localized ones
+ * bought the same way. Extra seats are not sold here, and nothing on this screen waits for a server setting to appear
+ * (App Store guideline 5.6, 2026-12-21). Prices are Apple's localized ones
  * (StoreKit `displayPrice`), never written in the app. Purchases never renew. Restore purchases is at the bottom. No website, no other price, no
  * other way to pay is mentioned (App Store guideline 3.1.3).
  */
@@ -46,7 +45,7 @@ export default function PlansScreen() {
     void (async () => {
       try {
         await kit.connect();
-        const found = await kit.products(allProductIds());
+        const found = await kit.products(allStoreProductIds());
         setPrices(Object.fromEntries(found.map((p) => [p.id, p])));
       } catch {
         setPrices({});
@@ -89,43 +88,6 @@ export default function PlansScreen() {
     ]);
   };
 
-  const buySeat = (storeId: string, storeName: string, line: Extract<SeatLine, { kind: 'buy' }>) => {
-    if (!kit) return;
-    const productId = seatProductId(line.months);
-    // The seat's exact dates, before Apple's sheet. The server checks the same rule again when the intent is made.
-    Alert.alert(t('plans.confirm.title', { store: storeName }), t('plans.seats.confirm', { start: formatDate(line.startsAt), end: formatDate(line.endsAt) }), [
-      { text: t('action.cancel'), style: 'cancel' },
-      {
-        text: t('plans.confirm.continue'),
-        onPress: () => {
-          setBusy(productId + storeId);
-          startPurchase(kit, productId, { targetKind: 'seat', branchId: storeId })
-            .then(() => toast.success(t('plans.purchase.sent')))
-            .catch((e: unknown) => toast.error(String((e as { message?: string })?.message ?? '').includes('store_renewal_required') ? t('plans.seats.renewalRequired') : t('plans.purchase.failed')))
-            .finally(() => {
-              setBusy(null);
-              refresh();
-              void queryClient.invalidateQueries({ queryKey: ['apple-seat-offers', storeId] });
-            });
-        },
-      },
-    ]);
-  };
-
-  /** Apple's own refund sheet for a held seat purchase. Apple decides; the server hears of it by notification. */
-  const requestRefund = (productId: string) => {
-    if (!kit?.requestRefund) return toast.error(t('plans.seats.refund.failed'));
-    setBusy('refund:' + productId);
-    kit
-      .requestRefund(productId)
-      .then((r) => (r === 'submitted' ? toast.success(t('plans.seats.refund.sent')) : undefined))
-      .catch(() => toast.error(t('plans.seats.refund.failed')))
-      .finally(() => {
-        setBusy(null);
-        refresh();
-      });
-  };
-
   const onRestore = () => {
     if (!kit) return;
     setBusy('restore');
@@ -158,7 +120,6 @@ export default function PlansScreen() {
             <Text variant="caption" tone="secondary">{t(`plans.activity.${s.activity ?? 'electronics'}` as TranslationKey)}</Text>
             <StoreEnd store={s} />
             {offers({ kind: 'store', id: s.branchId, name: displayName(s, language), until: runningEnd(s) }, s.activity ?? 'electronics')}
-            <SeatSection storeId={s.branchId} storeName={displayName(s, language)} prices={prices} busy={busy} onBuy={buySeat} onRefund={requestRefund} />
           </Card>
         ))}
 
@@ -236,73 +197,6 @@ function Offer({ target, activity, prices, busy, onBuy }: {
   );
 }
 
-/** Extra seats for one store (D3): each duration with its dates, or why the store must be renewed first. */
-function SeatSection({ storeId, storeName, prices, busy, onBuy, onRefund }: {
-  storeId: string;
-  storeName: string;
-  prices: Record<string, KitProduct>;
-  busy: string | null;
-  onBuy: (storeId: string, storeName: string, line: Extract<SeatLine, { kind: 'buy' }>) => void;
-  onRefund: (productId: string) => void;
-}) {
-  const { t } = useTranslation();
-  const q = useQuery({ queryKey: ['apple-seat-offers', storeId], queryFn: () => seatOffers(storeId) });
-  const lines = seatLines(q.data);
-  const held = heldLines(q.data);
-  if (lines.length === 0 && held.length === 0) return null;
-  const paidUntil = q.data?.paidUntil ?? null;
-  return (
-    <View style={styles.offers}>
-      <Text variant="bodyStrong">{t('plans.seats.title')}</Text>
-      <Text variant="caption" tone="secondary">{t('plans.seats.hint')}</Text>
-      {held.map((h) => (
-        <InlineNotice key={h.transactionId} tone="warning">
-          {[
-            t('plans.seats.held.why', { months: h.months, date: formatDate(h.purchasedAt) }),
-            t('plans.seats.held.start', { date: formatDate(h.requiredPaidUntil), months: h.months, start: formatDate(h.wouldRun.startsAt), end: formatDate(h.wouldRun.endsAt) }),
-            h.refundReminder ? t('plans.seats.held.reminder') : t('plans.seats.held.refundHint'),
-            t('plans.seats.held.refundTarget', { months: h.months }),
-          ].join('\n\n')}
-        </InlineNotice>
-      ))}
-      {held.map((h) => (
-        <Button
-          key={'refund' + h.transactionId}
-          variant="ghost"
-          title={t('plans.seats.held.refund')}
-          disabled={busy !== null}
-          loading={busy === 'refund:' + h.productId}
-          onPress={() => onRefund(h.productId)}
-        />
-      ))}
-      {lines.length === 0 ? null : needsRenewalFirst(lines) ? (
-        <InlineNotice tone="info">{paidUntil ? t('plans.seats.renewFirst.until', { date: formatDate(paidUntil) }) : t('plans.seats.renewFirst.none')}</InlineNotice>
-      ) : (
-        lines.map((l) => {
-          const p = prices[seatProductId(l.months)];
-          const dates = t('plans.seats.dates', { start: formatDate(l.startsAt), end: formatDate(l.endsAt) });
-          return l.kind === 'buy' ? (
-            <View key={l.months}>
-              <Button
-                variant="secondary"
-                title={t(`plans.seats.add.${l.months}` as TranslationKey, { price: p?.displayPrice ?? '…' })}
-                disabled={!p || busy !== null}
-                loading={busy === seatProductId(l.months) + storeId}
-                onPress={() => onBuy(storeId, storeName, l)}
-              />
-              <Text variant="caption" tone="secondary">{dates}</Text>
-            </View>
-          ) : (
-            <Text key={l.months} variant="caption" tone="tertiary">
-              {t('plans.seats.tooLong', { months: l.months, end: formatDate(l.endsAt), date: paidUntil ? formatDate(paidUntil) : '—' })}
-            </Text>
-          );
-        })
-      )}
-    </View>
-  );
-}
-
 function StoreEnd({ store }: { store: StoreAccess }) {
   const { t } = useTranslation();
   if (store.state === 'locked') return <Text variant="body">{t('plans.end.locked')}</Text>;
@@ -341,7 +235,6 @@ const styles = StyleSheet.create({
   list: { gap: space.base, paddingBottom: space['3xl'] },
   card: { gap: space.sm },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  offers: { gap: space.xs },
   offer: { gap: space.sm, marginTop: space.xs },
   center: { textAlign: 'center' },
 });

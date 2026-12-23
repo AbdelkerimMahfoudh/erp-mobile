@@ -1,6 +1,6 @@
 /**
  * The App Store catalogue, as the server defines it (erp-backend `src/billing/apple-products.ts`; docs/123).
- * Non-renewing subscriptions: each buys one store's months, or one extra seat at one store (D3). Prices are
+ * Non-renewing subscriptions: each buys one store's months. Prices are
  * Apple's, shown from StoreKit — never written here.
  */
 export type StoreActivity = 'electronics' | 'money_agent' | 'both';
@@ -18,16 +18,7 @@ export function storeProductIds(activity: StoreActivity): string[] {
   return OFFER_MONTHS.map((m) => storeProductId(activity, m));
 }
 
-export function seatProductId(months: OfferMonths): string {
-  return `mr.tsxmr.dukanerp.seat.${months}m`;
-}
-
-/** Every product the app asks StoreKit to load: nine store products and three seat products. */
-export function allProductIds(): string[] {
-  return [...allStoreProductIds(), ...OFFER_MONTHS.map(seatProductId)];
-}
-
-/** Every store product. */
+/** Every product the app asks StoreKit to load: the nine store products. */
 export function allStoreProductIds(): string[] {
   return (['electronics', 'money_agent', 'both'] as StoreActivity[]).flatMap(storeProductIds);
 }
